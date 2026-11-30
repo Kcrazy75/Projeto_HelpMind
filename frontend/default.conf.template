@@ -1,0 +1,12 @@
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location / {
+        sub_filter '__FRONTEND_ID__' '${FRONTEND_ID}';
+        sub_filter_once off;
+        etag off;
+        add_header Cache-Control "no-store";
+    }
+}
