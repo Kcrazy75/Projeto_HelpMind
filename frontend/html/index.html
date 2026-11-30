@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <title>Help Mind</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+    button { padding: 8px 16px; cursor: pointer; }
+    pre { background: #f0f0f0; padding: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Help Mind</h1>
+  <p>Página servida pelo <strong>frontend __FRONTEND_ID__</strong></p>
+  <button onclick="testar()">Testar backend</button>
+  <pre id="resultado">Clica no botão.</pre>
+
+  <script>
+    async function testar() {
+      const el = document.getElementById("resultado");
+      try {
+        const r = await fetch("/api/health");
+        el.textContent = JSON.stringify(await r.json(), null, 2);
+      } catch (e) {
+        el.textContent = "Erro: " + e;
+      }
+    }
+  </script>
+</body>
+</html>
