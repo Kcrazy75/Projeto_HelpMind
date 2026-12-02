@@ -1,0 +1,140 @@
+texto,departamento,urgencia
+"Nao consigo ligar ao eduroam no portatil, diz que as credenciais estao erradas",IT,media
+"O wifi da biblioteca esta sempre a cair, nao consigo trabalhar",IT,media
+"Como configuro a rede eduroam no telemovel Android?",IT,baixa
+"Esqueci-me da password do portal do aluno e nao consigo entrar",IT,media
+"A minha conta institucional foi bloqueada depois de varias tentativas de login",IT,alta
+"Nao recebo o email de recuperacao da palavra-passe",IT,media
+"O Canvas nao mostra a unidade curricular de Sistemas Distribuidos",IT,media
+"Nao consigo submeter o trabalho no Canvas e o prazo acaba daqui a uma hora",IT,alta
+"A pagina de submissao do Moodle da erro ao carregar o ficheiro",IT,alta
+"O projetor da sala 2.04 nao da imagem e tenho aula agora",IT,alta
+"O computador do laboratorio 3 nao liga",IT,media
+"Preciso de instalar o Visual Studio, onde esta a licenca?",IT,baixa
+"Como acedo ao Office 365 com a conta da universidade?",IT,baixa
+"A VPN nao liga a partir de casa",IT,media
+"Nao tenho acesso à impressora do piso 1",IT,baixa
+"O meu email institucional nao esta a receber mensagens",IT,media
+"Nao consigo fazer login na plataforma de e-learning",IT,media
+"A internet no campus esta muito lenta hoje",IT,baixa
+"O exame online esta a decorrer e a plataforma foi abaixo",IT,alta
+"Recebi um email suspeito a pedir a minha password institucional",IT,alta
+"Acho que alguem entrou na minha conta, vejo acessos que nao fiz",IT,alta
+"Como altero a password da minha conta de estudante?",IT,baixa
+"O Teams nao abre com a conta da universidade",IT,media
+"Onde descarrego o software de estatistica para a cadeira?",IT,baixa
+"O microfone da sala de videoconferencia nao funciona e a reuniao comeca ja",IT,alta
+"O portatil emprestado pela biblioteca nao liga ao carregador",IT,media
+"Nao aparecem os meus ficheiros na drive institucional",IT,media
+"Erro 500 ao abrir o portal academico",IT,alta
+"A autenticacao de dois fatores nao aceita o codigo",IT,media
+"Perdi o telemovel com a autenticacao de dois fatores e nao consigo entrar",IT,alta
+"Como ligo o meu portatil ao projetor da sala?",IT,baixa
+"O cartao de estudante nao abre a porta do laboratorio",IT,media
+"A gravacao da aula nao aparece no Canvas",IT,baixa
+"Nao consigo entrar no wi-fi com o iPhone",IT,media
+"O site da universidade esta em baixo",IT,alta
+"Preciso de uma conta para um investigador convidado aceder à rede",IT,baixa
+"A plataforma diz que o ficheiro e demasiado grande para submeter o projeto",IT,alta
+"Os computadores da sala 1.10 nao tem o Python instalado",IT,media
+"O browser mostra aviso de certificado invalido no portal",IT,media
+"Nao consigo aceder ao repositorio GitHub da turma",IT,baixa
+"Tenho a propina de outubro em atraso mas ja paguei",FIN,media
+"Onde encontro a referencia multibanco para pagar a propina?",FIN,baixa
+"Fui cobrado duas vezes pela mesma propina",FIN,alta
+"Preciso da fatura com o meu NIF para o IRS",FIN,baixa
+"Como peco um plano de pagamento das propinas?",FIN,media
+"A minha bolsa ainda nao foi paga este mes",FIN,alta
+"Quando e o prazo de pagamento da proxima prestacao?",FIN,baixa
+"Paguei a propina fora do prazo, vou ter multa?",FIN,media
+"O pagamento por MB Way nao ficou registado na conta corrente",FIN,media
+"Preciso de um recibo do pagamento da inscricao",FIN,baixa
+"A minha conta corrente mostra uma divida que nao reconheco",FIN,media
+"Pedido de reembolso do valor pago a mais",FIN,media
+"O prazo da propina acaba hoje e a referencia nao funciona",FIN,alta
+"Tenho a matricula suspensa por falta de pagamento",FIN,alta
+"Quanto custa o emolumento da certidao?",FIN,baixa
+"Como funciona o desconto para irmaos na propina?",FIN,baixa
+"Fiz uma transferencia bancaria, para que IBAN devo enviar o comprovativo?",FIN,media
+"Nao consigo pagar com cartao de credito no portal",FIN,media
+"A fatura saiu com o nome errado",FIN,baixa
+"Fui notificado de juros de mora mas paguei a tempo",FIN,media
+"A minha candidatura à bolsa de merito foi recusada por divida",FIN,alta
+"Quero cancelar a inscricao, tenho direito a devolucao da propina?",FIN,media
+"O valor da propina aumentou sem aviso",FIN,media
+"Preciso de uma declaracao de nao divida para a bolsa",FIN,media
+"A empresa vai pagar a minha propina, como emitir a fatura em nome dela?",FIN,baixa
+"Fui bloqueado no portal por propinas em atraso e tenho exame amanha",FIN,alta
+"Paguei o seguro escolar e nao aparece",FIN,baixa
+"O debito direto falhou este mes",FIN,media
+"Quando recebo o reembolso da caucao do cacifo?",FIN,baixa
+"Preciso de segunda via da referencia de pagamento",FIN,baixa
+"A taxa de inscricao em exame especial foi cobrada duas vezes",FIN,media
+"Recebi uma carta de cobranca da tesouraria",FIN,media
+"Posso pagar a propina anual de uma vez com desconto?",FIN,baixa
+"O comprovativo de pagamento da bolsa nao foi aceite",FIN,media
+"Nao consigo descarregar as faturas do ano passado",FIN,baixa
+"Preciso de uma certidao de matricula para o abono de familia",ACAD,media
+"Como peco uma declaracao de frequencia?",ACAD,baixa
+"Perdi o prazo de inscricao na epoca especial, ainda posso inscrever-me?",ACAD,alta
+"Quando sai o calendario de exames do semestre?",ACAD,baixa
+"A minha nota de Matematica Discreta nao aparece na pauta",ACAD,media
+"Quero pedir revisao da prova de Sistemas Operativos",ACAD,media
+"Como justifico faltas por doenca?",ACAD,baixa
+"Tenho excesso de faltas e o professor diz que reprovei",ACAD,alta
+"Como faco a inscricao nas unidades curriculares do segundo semestre?",ACAD,media
+"Quero mudar de turma por causa do horario de trabalho",ACAD,media
+"Pedido de estatuto de trabalhador-estudante",ACAD,media
+"Quais sao as condicoes para a epoca de recurso?",ACAD,baixa
+"Preciso do certificado de habilitacoes para uma candidatura que fecha amanha",ACAD,alta
+"Como peco creditacao de unidades curriculares feitas noutra universidade?",ACAD,media
+"O meu plano de estudos no portal esta errado",ACAD,media
+"Quero anular a inscricao numa unidade curricular",ACAD,media
+"Onde consulto o regulamento de avaliacao?",ACAD,baixa
+"Quando e a data limite para entregar a dissertacao?",ACAD,baixa
+"Nao estou inscrito no exame que e amanha de manha",ACAD,alta
+"Preciso de uma declaracao para a junta de freguesia",ACAD,baixa
+"Como funciona o programa Erasmus no proximo ano?",ACAD,baixa
+"A pauta foi publicada com a nota de outro aluno",ACAD,alta
+"O horario da turma tem duas aulas sobrepostas",ACAD,media
+"Quero pedir mudanca de curso",ACAD,media
+"Como obtenho o diploma depois de terminar a licenciatura?",ACAD,baixa
+"O professor nao lancou as notas da avaliacao continua",ACAD,media
+"Preciso de saber quantos ECTS me faltam para terminar",ACAD,baixa
+"Fui excluido da avaliacao continua sem explicacao",ACAD,alta
+"Pedido de epoca especial por ser atleta federado",ACAD,media
+"Quero reingressar no curso depois de um ano parado",ACAD,media
+"A certidao de matricula nao tem o codigo de validacao",ACAD,media
+"Qual e o limite de faltas nas aulas praticas?",ACAD,baixa
+"Preciso de adiar o exame por motivo de saúde",ACAD,alta
+"Como e calculada a media final do curso?",ACAD,baixa
+"A sala do exame nao aparece no calendario",ACAD,media
+"Gostaria de saber como me candidatar ao mestrado",ACAD,baixa
+"O estagio curricular ainda nao foi aprovado e comeca segunda-feira",ACAD,alta
+"Nao consigo marcar a defesa do projeto final",ACAD,media
+"Quero consultar o enunciado da prova para preparar a revisao",ACAD,baixa
+"A inscricao em melhoria de nota nao ficou registada",ACAD,media
+"O wifi nao funciona na sala de estudo",IT,media
+"Nao me lembro do utilizador para entrar no portal",IT,media
+"Instalacao do antivirus da universidade",IT,baixa
+"O meu ficheiro desapareceu da submissao do trabalho final",IT,alta
+"A camara do portatil nao funciona nas aulas online",IT,baixa
+"O sistema de impressao cobrou-me paginas que nao imprimi",IT,baixa
+"Nao consigo aceder ao email no Outlook do telemovel",IT,media
+"O portal pede-me sempre para mudar a password",IT,media
+"Quanto e a prestacao mensal da propina?",FIN,baixa
+"Tenho de pagar a inscricao ate hoje e o sistema de pagamento esta em erro",FIN,alta
+"A bolsa foi depositada na conta errada",FIN,alta
+"Preciso de saber o valor em divida para regularizar",FIN,media
+"O reembolso do pagamento duplicado ainda nao chegou",FIN,media
+"Pagamento da taxa de certidao nao foi reconhecido",FIN,media
+"Pedido de isencao de propina por dificuldades economicas",FIN,media
+"Como atualizo o NIF nas faturas?",FIN,baixa
+"Preciso de uma declaracao de matricula em ingles",ACAD,baixa
+"Fiquei sem turma atribuida e as aulas comecam hoje",ACAD,alta
+"A unidade curricular optativa que escolhi nao abriu",ACAD,media
+"Pedido de equivalencia de cadeiras do curso anterior",ACAD,media
+"Quando abre o periodo de inscricoes em exames?",ACAD,baixa
+"O meu nome esta escrito mal no certificado",ACAD,media
+"Quero entregar o relatorio de estagio fora do prazo",ACAD,alta
+"Onde vejo as datas das aulas de compensacao?",ACAD,baixa

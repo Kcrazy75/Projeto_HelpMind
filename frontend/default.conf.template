@@ -3,6 +3,10 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # Acentos corretos no browser: HTML, CSS e JavaScript servidos como UTF-8
+    charset utf-8;
+    charset_types text/html text/css application/javascript;
+
     location / {
         sub_filter '__FRONTEND_ID__' '${FRONTEND_ID}';
         sub_filter_once off;
