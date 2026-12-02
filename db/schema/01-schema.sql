@@ -1,0 +1,111 @@
+-- =====================================================================
+-- Help Mind - Estrutura da base de dados (MySQL 8)
+-- Corre uma única vez, quando a db1 (primária) é criada do zero.
+-- A db2 (réplica) recebe estas tabelas por replicação.
+-- =====================================================================
+
+SET NAMES utf8mb4;
+
+-- Categorias dos pedidos (cada categoria é atendida por um departamento)
+CREATE TABLE departamentos (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    codigo      VARCHAR(10)  NOT NULL UNIQUE,                  -- usado pela IA (IT, FIN, ACAD)
+    nome        VARCHAR(100) NOT NULL,
+    descricao   VARCHAR(255),
+    ativo       BOOLEAN      NOT NULL DEFAULT TRUE              -- categoria inativa: não aparece nos formulários
+);
+
+-- Todas as pessoas que usam o sistema
+CREATE TABLE utilizadores (
+    id             INT AUTO_INCREMENT PRIMARY KEY,
+    nome           VARCHAR(120) NOT NULL,
+    email          VARCHAR(190) NOT NULL UNIQUE,
+    password_hash  VARCHAR(255) NOT NULL,          -- scrypt + salt, nunca a password
+    papel          ENUM('estudante','docente','agente','admin') NOT NULL DEFAULT 'estudante',
+    ativo          BOOLEAN      NOT NULL DEFAULT TRUE,
+    criado_em      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Dados extra dos agentes de apoio (restrições usadas pelo CSP de atribuição)
+CREATE TABLE agentes (
+    utilizador_id       INT PRIMARY KEY,
+    departamento_id     INT     NOT NULL,                       -- especialidade
+    max_tickets_ativos  INT     NOT NULL DEFAULT 5,             -- carga máxima
+    hora_inicio         TIME    NOT NULL DEFAULT '09:00:00',    -- horário
+    hora_fim            TIME    NOT NULL DEFAULT '18:00:00',
+    disponivel          BOOLEAN NOT NULL DEFAULT TRUE,
+    CONSTRAINT fk_agente_utilizador  FOREIGN KEY (utilizador_id)   REFERENCES utilizadores(id) ON DELETE CASCADE,
+    CONSTRAINT fk_agente_departamento FOREIGN KEY (departamento_id) REFERENCES departamentos(id)
+);
+
+-- Pedidos de apoio
+-- Estados (nome na interface):
+--   aberto       Novo                 na fila, ainda sem agente
+--   atribuido    Em análise           um agente está a tratar do pedido
+--   a_aguardar   A aguardar resposta  o agente pediu informação a quem submeteu
+--   resolvido_ia Respondido pela IA   a IA respondeu com um artigo da base de conhecimento
+--   resolvido    Resolvido            a equipa deu o pedido como resolvido
+--   fechado      Fechado              terminado (confirmado pelo utilizador ou pela equipa)
+CREATE TABLE tickets (
+    id               INT AUTO_INCREMENT PRIMARY KEY,
+    utilizador_id    INT          NOT NULL,                     -- quem submeteu o pedido
+    assunto          VARCHAR(200) NOT NULL,
+    descricao        TEXT         NOT NULL,
+    departamento_id  INT          NULL,                         -- categoria (NULL = por triar)
+    urgencia         ENUM('baixa','media','alta') NULL,         -- prioridade
+    estado           ENUM('aberto','atribuido','a_aguardar','resolvido_ia','resolvido','fechado') NOT NULL DEFAULT 'aberto',
+    agente_id        INT          NULL,
+    origem_triagem   ENUM('ia','utilizador','manual','fallback') NULL,   -- quem definiu a categoria
+    confianca_ia     DECIMAL(4,3) NULL,                         -- 0.000 a 1.000
+    criado_em        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    fechado_em       DATETIME     NULL,
+    CONSTRAINT fk_ticket_utilizador  FOREIGN KEY (utilizador_id)   REFERENCES utilizadores(id),
+    CONSTRAINT fk_ticket_departamento FOREIGN KEY (departamento_id) REFERENCES departamentos(id),
+    CONSTRAINT fk_ticket_agente      FOREIGN KEY (agente_id)       REFERENCES agentes(utilizador_id),
+    INDEX idx_ticket_estado (estado),
+    INDEX idx_ticket_agente (agente_id),
+    INDEX idx_ticket_utilizador (utilizador_id)
+);
+
+-- Histórico de cada pedido: mensagens do utilizador e da equipa, respostas da IA,
+-- eventos do sistema (mudanças de estado, atribuições) e notas internas da equipa.
+-- As mensagens do tipo 'nota' NUNCA são enviadas a quem submeteu o pedido.
+CREATE TABLE mensagens (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    ticket_id  INT  NOT NULL,
+    autor_id   INT  NULL,                                       -- NULL quando é a IA ou o sistema
+    tipo       ENUM('utilizador','agente','ia','sistema','nota') NOT NULL,
+    conteudo   TEXT NOT NULL,
+    criado_em  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_mensagem_ticket FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE,
+    CONSTRAINT fk_mensagem_autor  FOREIGN KEY (autor_id)  REFERENCES utilizadores(id),
+    INDEX idx_mensagem_ticket (ticket_id)
+);
+
+-- Base de conhecimento (FAQ / regulamentos) usada pela IA para responder sozinha
+CREATE TABLE artigos (
+    id               INT AUTO_INCREMENT PRIMARY KEY,
+    departamento_id  INT          NOT NULL,
+    titulo           VARCHAR(200) NOT NULL,
+    conteudo         TEXT         NOT NULL,
+    palavras_chave   VARCHAR(255) NOT NULL DEFAULT '',
+    criado_por       INT          NULL,
+    criado_em        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_artigo_departamento FOREIGN KEY (departamento_id) REFERENCES departamentos(id),
+    CONSTRAINT fk_artigo_autor        FOREIGN KEY (criado_por)      REFERENCES utilizadores(id)
+);
+
+-- Registo de auditoria (segurança): logins, criação e alteração de pedidos, administração.
+-- Sem chave estrangeira de propósito: o registo fica mesmo que o utilizador seja apagado.
+CREATE TABLE auditoria (
+    id             BIGINT AUTO_INCREMENT PRIMARY KEY,
+    utilizador_id  INT          NULL,
+    acao           VARCHAR(50)  NOT NULL,
+    detalhe        VARCHAR(255) NULL,
+    ip             VARCHAR(45)  NULL,
+    no_backend     VARCHAR(10)  NULL,                           -- que instância registou
+    criado_em      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_auditoria_data (criado_em)
+);

@@ -1,33 +1,1008 @@
+"""Help Mind - API (FastAPI).
+
+Corre em 2 instâncias (backend1 e backend2) atrás do nginx.
+Não guarda estado em memória sobre sessões (JWT), por isso qualquer
+instância pode responder a qualquer pedido.
+
+Papéis:
+  estudante, docente        submetem pedidos e só veem os seus
+  agente                    equipa de apoio: vê os pedidos da sua categoria e os por triar
+  admin                     vê tudo e gere utilizadores, agentes e categorias
+"""
+
 import os
-from fastapi import FastAPI
-from sqlalchemy import create_engine, text
+import re
+from datetime import time as Hora, timedelta
+from typing import Literal, Optional
 
-app = FastAPI()
+from fastapi import Depends, FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
+
+import db
+import ia
+from db import executar
+from seguranca import (HASH_FICTICIO, criar_token, exigir_papel, hash_password,
+                       utilizador_atual, verificar_password)
+
 NODE_ID = os.getenv("NODE_ID", "?")
+LIMIAR_CONFIANCA = float(os.getenv("LIMIAR_CONFIANCA", "0.5"))
+
+NOME_ESTADO = {
+    "aberto": "Novo",
+    "atribuido": "Em análise",
+    "a_aguardar": "A aguardar resposta",
+    "resolvido_ia": "Respondido pela IA",
+    "resolvido": "Resolvido",
+    "fechado": "Fechado",
+}
+NOME_PRIORIDADE = {"baixa": "baixa", "media": "média", "alta": "alta"}
+REQUERENTES = ("estudante", "docente")
+EQUIPA = ("agente", "admin")
+PAPEIS = ("estudante", "docente", "agente", "admin")
+
+app = FastAPI(title="Help Mind API")
 
 
-def make_engine(url):
-    return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 2})
+@app.middleware("http")
+async def identificar_no(request: Request, call_next):
+    """Cada resposta diz que instância do backend a produziu (útil na demo)."""
+    resposta = await call_next(request)
+    resposta.headers["X-Backend-Node"] = NODE_ID
+    return resposta
 
 
-primary = make_engine(os.environ["DB_PRIMARY_URL"])  # escritas
-replica = make_engine(os.environ["DB_REPLICA_URL"])  # leituras
+# ================================================================ modelos
+Prioridade = Literal["baixa", "media", "alta"]
+EstadoEquipa = Literal["aberto", "atribuido", "a_aguardar", "resolvido", "fechado"]
+HHMM = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
-def check(engine):
+class Registo(BaseModel):
+    nome: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=190)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class Login(BaseModel):
+    email: str = Field(max_length=190)
+    password: str = Field(max_length=128)
+
+
+class NovoTicket(BaseModel):
+    assunto: str = Field(min_length=3, max_length=200)
+    descricao: str = Field(min_length=5, max_length=5000)
+    departamento_id: Optional[int] = None      # categoria; vazio = a IA sugere
+    urgencia: Optional[Prioridade] = None      # prioridade; vazio = a IA sugere
+
+
+class NovaMensagem(BaseModel):
+    conteudo: str = Field(min_length=1, max_length=5000)
+    interna: bool = False                      # nota interna, só para a equipa
+
+
+class Acao(BaseModel):
+    acao: Literal["escalar", "assumir", "fechar", "reabrir"]
+
+
+class AlteraTicket(BaseModel):
+    """Só os campos enviados são alterados. agente_id: null retira o agente."""
+    estado: Optional[EstadoEquipa] = None
+    departamento_id: Optional[int] = None
+    urgencia: Optional[Prioridade] = None
+    agente_id: Optional[int] = None
+
+
+class NovoArtigo(BaseModel):
+    departamento_id: int
+    titulo: str = Field(min_length=3, max_length=200)
+    conteudo: str = Field(min_length=10, max_length=10000)
+    palavras_chave: str = Field(default="", max_length=255)
+
+
+class DadosAgente(BaseModel):
+    departamento_id: Optional[int] = None
+    max_tickets_ativos: Optional[int] = Field(default=None, ge=1, le=50)
+    hora_inicio: Optional[str] = HHMM
+    hora_fim: Optional[str] = HHMM
+    disponivel: Optional[bool] = None
+
+
+class NovoUtilizador(DadosAgente):
+    nome: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=190)
+    password: str = Field(min_length=8, max_length=128)
+    papel: Literal["estudante", "docente", "agente", "admin"]
+
+
+class AlteraUtilizador(DadosAgente):
+    nome: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    papel: Optional[Literal["estudante", "docente", "agente", "admin"]] = None
+    ativo: Optional[bool] = None
+    nova_password: Optional[str] = Field(default=None, min_length=8, max_length=128)
+
+
+class NovaCategoria(BaseModel):
+    codigo: str = Field(pattern=r"^[A-Za-z0-9]{2,10}$")
+    nome: str = Field(min_length=2, max_length=100)
+    descricao: str = Field(default="", max_length=255)
+
+
+class AlteraCategoria(BaseModel):
+    nome: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    descricao: Optional[str] = Field(default=None, max_length=255)
+    ativo: Optional[bool] = None
+
+
+# ================================================================ consultas comuns
+SQL_TICKET = """
+SELECT t.id, t.assunto, t.descricao, t.estado, t.urgencia, t.origem_triagem,
+       t.confianca_ia, t.criado_em, t.atualizado_em, t.fechado_em,
+       t.utilizador_id, u.nome AS autor_nome, u.papel AS autor_papel,
+       t.departamento_id, d.nome AS departamento_nome,
+       t.agente_id, ag.nome AS agente_nome
+FROM tickets t
+JOIN utilizadores u ON u.id = t.utilizador_id
+LEFT JOIN departamentos d ON d.id = t.departamento_id
+LEFT JOIN utilizadores ag ON ag.id = t.agente_id
+"""
+
+SQL_MENSAGENS = """
+SELECT m.id, m.tipo, m.conteudo, m.criado_em, m.autor_id, u.nome AS autor_nome
+FROM mensagens m
+LEFT JOIN utilizadores u ON u.id = m.autor_id
+WHERE m.ticket_id = :id {filtro}
+ORDER BY m.criado_em, m.id
+"""
+
+SQL_AGENTES = """
+SELECT u.id, u.nome, u.email, a.departamento_id, d.nome AS departamento_nome,
+       a.max_tickets_ativos, a.hora_inicio, a.hora_fim, a.disponivel,
+       (SELECT COUNT(*) FROM tickets t
+         WHERE t.agente_id = u.id AND t.estado IN ('atribuido', 'a_aguardar')) AS tickets_ativos
+FROM agentes a
+JOIN utilizadores u ON u.id = a.utilizador_id
+JOIN departamentos d ON d.id = a.departamento_id
+WHERE u.ativo = TRUE AND u.papel = 'agente'
+"""
+
+
+def e_equipa(u):
+    return u["papel"] in EQUIPA
+
+
+def _linhas(conn, sql, **p):
+    """Lê com a ligação da transação (primária) ou, sem ela, pela réplica."""
+    if conn is None:
+        return db.ler(sql, **p)
+    return [dict(r._mapping) for r in executar(conn, sql, **p)]
+
+
+def _detalhe(tid, conn=None, notas=False):
+    sql = SQL_TICKET + " WHERE t.id = :id"
+    t = (_linhas(conn, sql, id=tid) or [None])[0] if conn else db.ler_um(sql, id=tid)
+    if t is None:
+        return None
+    filtro = "" if notas else "AND m.tipo <> 'nota'"     # notas internas nunca saem para o requerente
+    t["mensagens"] = _linhas(conn, SQL_MENSAGENS.format(filtro=filtro), id=tid)
+    return t
+
+
+def _ip(request):
+    return request.headers.get("x-real-ip") or (request.client.host if request.client else None)
+
+
+def auditar(request, utilizador_id, acao, detalhe="", conn=None):
+    """Regista no log de auditoria. Sem transação, é 'best effort':
+    se a primária estiver em baixo, a operação (ex.: login) não falha por isso."""
+    sql = ("INSERT INTO auditoria (utilizador_id, acao, detalhe, ip, no_backend) "
+           "VALUES (:u, :a, :d, :ip, :no)")
+    p = dict(u=utilizador_id, a=acao, d=(detalhe or "")[:255], ip=_ip(request), no=NODE_ID)
+    if conn is not None:
+        executar(conn, sql, **p)
+        return
     try:
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        return "ok"
+        with db.primaria.begin() as c:
+            executar(c, sql, **p)
     except Exception:
-        return "down"
+        pass
 
 
+def _dep_agente(uid):
+    a = db.ler_um("SELECT departamento_id FROM agentes WHERE utilizador_id = :u", u=uid)
+    return a["departamento_id"] if a else None
+
+
+def _pode_ver(u, t):
+    if u["papel"] == "admin" or t["utilizador_id"] == u["id"]:
+        return True
+    if u["papel"] == "agente":
+        return (t["agente_id"] == u["id"] or t["departamento_id"] is None
+                or t["departamento_id"] == _dep_agente(u["id"]))
+    return False
+
+
+def _bloquear_ticket(conn, tid, u):
+    """Lê o ticket na primária com SELECT ... FOR UPDATE: dois pedidos ao mesmo
+    ticket (ex.: dois agentes a assumi-lo) são processados um de cada vez."""
+    r = executar(conn, "SELECT * FROM tickets WHERE id = :id FOR UPDATE", id=tid).first()
+    if r is None or not _pode_ver(u, dict(r._mapping)):
+        raise HTTPException(404, "Pedido não encontrado.")
+    return dict(r._mapping)
+
+
+def _msg(conn, tid, tipo, conteudo, autor_id=None):
+    executar(conn, "INSERT INTO mensagens (ticket_id, autor_id, tipo, conteudo) "
+                   "VALUES (:t, :a, :tipo, :c)", t=tid, a=autor_id, tipo=tipo, c=conteudo)
+    executar(conn, "UPDATE tickets SET atualizado_em = NOW() WHERE id = :t", t=tid)
+
+
+def _nome(conn, sql, id_):
+    r = executar(conn, sql, id=id_).first()
+    return r[0] if r else "?"
+
+
+def _nome_dep(conn, dep_id):
+    return _nome(conn, "SELECT nome FROM departamentos WHERE id = :id", dep_id)
+
+
+def _nome_utilizador(conn, uid):
+    return _nome(conn, "SELECT nome FROM utilizadores WHERE id = :id", uid)
+
+
+def _hora(valor):
+    """O MySQL devolve TIME como timedelta; converte para 'HH:MM'."""
+    if isinstance(valor, timedelta):
+        s = int(valor.total_seconds())
+        return f"{s // 3600:02d}:{s % 3600 // 60:02d}"
+    if isinstance(valor, Hora):
+        return valor.strftime("%H:%M")
+    return str(valor)[:5]
+
+
+def _email_valido(email):
+    email = email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(422, "Email inválido.")
+    return email
+
+
+def _categoria_ativa(dep_id, conn=None):
+    sql = "SELECT id, nome FROM departamentos WHERE id = :d AND ativo = TRUE"
+    linha = (_linhas(conn, sql, d=dep_id) or [None])[0] if conn else db.ler_um(sql, d=dep_id)
+    if linha is None:
+        raise HTTPException(422, "Categoria inválida ou inativa.")
+    return linha
+
+
+# ================================================================ IA: triagem e atribuição
+def _validar_triagem(r):
+    """Não confia cegamente na resposta do serviço de IA."""
+    if not isinstance(r, dict):
+        return None
+    dep = db.ler_um("SELECT id, nome FROM departamentos WHERE codigo = :c AND ativo = TRUE",
+                    c=str(r.get("departamento", ""))[:10])
+    if dep is None:
+        return None
+    urg = r.get("urgencia") if r.get("urgencia") in NOME_PRIORIDADE else "media"
+    try:
+        conf = max(0.0, min(1.0, float(r.get("confianca", 0))))
+    except (TypeError, ValueError):
+        conf = 0.0
+    chave = r.get("palavras_chave")
+    return {
+        "departamento_id": dep["id"], "departamento_nome": dep["nome"],
+        "urgencia": urg, "confianca": conf,
+        "resposta": r.get("resposta") if isinstance(r.get("resposta"), str) else None,
+        "artigo_titulo": str(r.get("artigo_titulo") or "")[:200],
+        "palavras_chave": [str(p)[:40] for p in chave[:5]] if isinstance(chave, list) else [],
+        "urgencia_por_regra": bool(r.get("urgencia_por_regra")),
+        "instancia": str(r.get("instancia", "?"))[:10],
+    }
+
+
+def autonoma(r):
+    """A IA só responde sozinha se a classificação for confiante e houver
+    um artigo da base de conhecimento muito parecido (ver ai-service)."""
+    return bool(r and r["resposta"] and r["confianca"] >= LIMIAR_CONFIANCA)
+
+
+def _agentes_para_csp(departamento_id=None):
+    """Variáveis e restrições do CSP: especialidade, carga atual e máxima, horário."""
+    if departamento_id:
+        linhas = db.ler(SQL_AGENTES + " AND a.departamento_id = :d", d=departamento_id)
+    else:
+        linhas = db.ler(SQL_AGENTES)
+    return [{
+        "id": a["id"], "departamento_id": a["departamento_id"],
+        "ativos": int(a["tickets_ativos"]), "max": int(a["max_tickets_ativos"]),
+        "hora_inicio": _hora(a["hora_inicio"]), "hora_fim": _hora(a["hora_fim"]),
+        "disponivel": bool(a["disponivel"]),
+    } for a in linhas]
+
+
+def _escolher_agente(departamento_id, urgencia):
+    """Pede ao CSP um agente para um pedido. Devolve (agente_id, motivo)."""
+    agentes = _agentes_para_csp(departamento_id)
+    r = ia.atribuir([{"id": 0, "departamento_id": departamento_id, "urgencia": urgencia}], agentes)
+    if not isinstance(r, dict) or not isinstance(r.get("atribuicoes"), dict):
+        return None, "Serviço de atribuição indisponível."
+    escolhido = r["atribuicoes"].get("0")
+    validos = {a["id"] for a in agentes if a["disponivel"] and a["ativos"] < a["max"]}
+    if escolhido in validos:
+        return escolhido, None
+    return None, str((r.get("motivos") or {}).get("0") or "Sem agente disponível.")[:200]
+
+
+def _atribuir(conn, tid, agente_id, mensagem):
+    executar(conn, "UPDATE tickets SET agente_id = :a, estado = 'atribuido' WHERE id = :t",
+             a=agente_id, t=tid)
+    _msg(conn, tid, "sistema", mensagem)
+
+
+def _devolver_a_fila(conn, agente_id, motivo):
+    """Quando um agente deixa de estar ativo, os pedidos dele voltam à fila."""
+    tickets = [r[0] for r in executar(
+        conn, "SELECT id FROM tickets WHERE agente_id = :a AND estado IN ('atribuido', 'a_aguardar')",
+        a=agente_id)]
+    for tid in tickets:
+        executar(conn, "UPDATE tickets SET agente_id = NULL, estado = 'aberto' WHERE id = :t", t=tid)
+        _msg(conn, tid, "sistema", f"O pedido voltou à fila: {motivo}")
+    return len(tickets)
+
+
+# ================================================================ saúde
 @app.get("/health")
 def health():
     return {
         "status": "ok",
         "node": NODE_ID,
-        "db_primary": check(primary),
-        "db_replica": check(replica),
+        "db_primary": db.estado(db.primaria),
+        "db_replica": db.estado(db.replica),
+        "ia": ia.estado(),
     }
+
+
+# ================================================================ autenticação
+@app.post("/auth/registo", status_code=201)
+def registo(dados: Registo, request: Request):
+    email = _email_valido(dados.email)
+    nome = dados.nome.strip()
+    with db.transacao() as conn:
+        try:
+            r = executar(conn, "INSERT INTO utilizadores (nome, email, password_hash, papel) "
+                               "VALUES (:n, :e, :h, 'estudante')",
+                         n=nome, e=email, h=hash_password(dados.password))
+        except IntegrityError:
+            raise HTTPException(409, "Já existe uma conta com este email.")
+        uid = r.lastrowid
+        auditar(request, uid, "registo", email, conn)
+    u = {"id": uid, "nome": nome, "email": email, "papel": "estudante", "departamento_id": None}
+    return {"token": criar_token(u), "utilizador": u}
+
+
+@app.post("/auth/login")
+def login(dados: Login, request: Request):
+    email = dados.email.strip().lower()
+    u = db.ler_um("SELECT id, nome, email, papel, password_hash, ativo "
+                  "FROM utilizadores WHERE email = :e", e=email)
+    if u is None:
+        verificar_password(dados.password, HASH_FICTICIO)
+        auditar(request, None, "login_falhado", email)
+        raise HTTPException(401, "Email ou password incorretos.")
+    if not verificar_password(dados.password, u["password_hash"]) or not u["ativo"]:
+        auditar(request, u["id"], "login_falhado", email)
+        raise HTTPException(401, "Email ou password incorretos.")
+    auditar(request, u["id"], "login", email)
+    info = {k: u[k] for k in ("id", "nome", "email", "papel")}
+    info["departamento_id"] = _dep_agente(u["id"]) if u["papel"] == "agente" else None
+    return {"token": criar_token(info), "utilizador": info}
+
+
+# ================================================================ categorias
+@app.get("/departamentos")
+def departamentos(todas: bool = False, u=Depends(utilizador_atual)):
+    """Categorias ativas. O administrador pode pedir todas, com contagens."""
+    if todas and u["papel"] == "admin":
+        return db.ler("""
+            SELECT d.id, d.codigo, d.nome, d.descricao, d.ativo,
+                   (SELECT COUNT(*) FROM tickets t WHERE t.departamento_id = d.id) AS tickets,
+                   (SELECT COUNT(*) FROM agentes a JOIN utilizadores x ON x.id = a.utilizador_id
+                     WHERE a.departamento_id = d.id AND x.ativo = TRUE AND x.papel = 'agente') AS agentes
+            FROM departamentos d ORDER BY d.ativo DESC, d.nome""")
+    return db.ler("SELECT id, codigo, nome, descricao, ativo FROM departamentos "
+                  "WHERE ativo = TRUE ORDER BY nome")
+
+
+@app.post("/admin/categorias", status_code=201)
+def criar_categoria(dados: NovaCategoria, request: Request, u=Depends(exigir_papel("admin"))):
+    with db.transacao() as conn:
+        try:
+            r = executar(conn, "INSERT INTO departamentos (codigo, nome, descricao) "
+                               "VALUES (:c, :n, :d)",
+                         c=dados.codigo.upper(), n=dados.nome.strip(), d=dados.descricao.strip())
+        except IntegrityError:
+            raise HTTPException(409, "Já existe uma categoria com este código.")
+        auditar(request, u["id"], "categoria_criada", dados.codigo.upper(), conn)
+    return {"id": r.lastrowid}
+
+
+@app.patch("/admin/categorias/{cid}")
+def alterar_categoria(cid: int, dados: AlteraCategoria, request: Request,
+                      u=Depends(exigir_papel("admin"))):
+    with db.transacao() as conn:
+        if executar(conn, "SELECT id FROM departamentos WHERE id = :c", c=cid).first() is None:
+            raise HTTPException(404, "Categoria não encontrada.")
+        executar(conn, "UPDATE departamentos SET nome = COALESCE(:n, nome), "
+                       "descricao = COALESCE(:d, descricao), ativo = COALESCE(:a, ativo) WHERE id = :c",
+                 n=dados.nome.strip() if dados.nome else None,
+                 d=dados.descricao.strip() if dados.descricao is not None else None,
+                 a=dados.ativo, c=cid)
+        auditar(request, u["id"], "categoria_alterada", f"categoria {cid}", conn)
+    return {"ok": True}
+
+
+# ================================================================ pedidos
+@app.post("/tickets", status_code=201)
+def criar_ticket(dados: NovoTicket, request: Request,
+                 u=Depends(exigir_papel(*REQUERENTES))):
+    assunto, descricao = dados.assunto.strip(), dados.descricao.strip()
+    escolhida = _categoria_ativa(dados.departamento_id) if dados.departamento_id else None
+
+    # A IA é chamada antes de abrir a transação, para não prender a BD à espera dela.
+    triagem = _validar_triagem(ia.triar(assunto, descricao))
+
+    # A escolha de quem submete prevalece; a IA preenche o que ficou em branco.
+    if escolhida:
+        dep_id, origem = escolhida["id"], "utilizador"
+    elif triagem:
+        dep_id, origem = triagem["departamento_id"], "ia"
+    else:
+        dep_id, origem = None, "fallback"
+    urgencia = dados.urgencia or (triagem["urgencia"] if triagem else None)
+
+    # A IA só responde sozinha se a sua categoria coincidir com a final.
+    # Pedidos de prioridade alta vão sempre para uma pessoa; o artigo segue como sugestão.
+    artigo_util = autonoma(triagem) and triagem["departamento_id"] == dep_id
+    responde_ia = artigo_util and urgencia != "alta"
+    sugere_artigo = artigo_util and urgencia == "alta"
+    agente, motivo = (None, None)
+    if dep_id and not responde_ia:
+        agente, motivo = _escolher_agente(dep_id, urgencia or "media")
+
+    with db.transacao() as conn:
+        r = executar(conn, "INSERT INTO tickets (utilizador_id, assunto, descricao, departamento_id, "
+                           "urgencia, origem_triagem, confianca_ia) VALUES (:u, :a, :d, :dep, :urg, :o, :c)",
+                     u=u["id"], a=assunto, d=descricao, dep=dep_id, urg=urgencia, o=origem,
+                     c=triagem["confianca"] if triagem else None)
+        tid = r.lastrowid
+
+        if triagem:
+            texto = (f"IA (instância {triagem['instancia']}): {triagem['departamento_nome']}, "
+                     f"confiança {triagem['confianca']:.0%}, prioridade "
+                     f"{NOME_PRIORIDADE[triagem['urgencia']]}"
+                     + (" (sinal temporal no texto)" if triagem["urgencia_por_regra"] else ""))
+            if triagem["palavras_chave"]:
+                texto += ". Palavras determinantes: " + ", ".join(triagem["palavras_chave"])
+            _msg(conn, tid, "sistema", texto + ".")
+        else:
+            _msg(conn, tid, "sistema", "Não foi possível classificar o pedido automaticamente "
+                                       "(serviço de IA indisponível).")
+        if escolhida:
+            _msg(conn, tid, "sistema", f"Categoria indicada por quem submeteu: {escolhida['nome']}.")
+        if dados.urgencia:
+            _msg(conn, tid, "sistema", "Prioridade indicada por quem submeteu: "
+                                       f"{NOME_PRIORIDADE[dados.urgencia]}.")
+
+        if responde_ia:
+            executar(conn, "UPDATE tickets SET estado = 'resolvido_ia' WHERE id = :t", t=tid)
+            _msg(conn, tid, "ia", f"Com base no artigo «{triagem['artigo_titulo']}»:\n\n{triagem['resposta']}")
+            _msg(conn, tid, "sistema", "Respondido automaticamente pela IA. Se a resposta não "
+                                       "resolver o problema, escolha \"Falar com um humano\".")
+        elif agente:
+            _atribuir(conn, tid, agente, f"Atribuído a {_nome_utilizador(conn, agente)} "
+                                         "pelo algoritmo de atribuição (CSP).")
+        else:
+            _msg(conn, tid, "sistema", "O pedido foi colocado na fila de atendimento. "
+                                       + (motivo or "A equipa vai analisá-lo em breve."))
+        if sugere_artigo:
+            _msg(conn, tid, "ia", "Como o pedido tem prioridade alta, vai ser tratado por um elemento "
+                                  "da equipa. Enquanto aguarda, este artigo pode ajudar: "
+                                  f"«{triagem['artigo_titulo']}»\n\n{triagem['resposta']}")
+
+        auditar(request, u["id"], "ticket_criado", f"ticket {tid}", conn)
+        return _detalhe(tid, conn)
+
+
+@app.get("/tickets")
+def listar_tickets(ambito: Optional[Literal["meus", "fila", "todos"]] = None,
+                   estado: Optional[str] = None, departamento_id: Optional[int] = None,
+                   urgencia: Optional[str] = None, agente: Optional[str] = None,
+                   q: Optional[str] = None, ordem: Literal["recentes", "prioridade"] = "recentes",
+                   u=Depends(utilizador_atual)):
+    where, p = [], {}
+
+    # Âmbito: o que cada papel pode ver
+    if u["papel"] in REQUERENTES:
+        where.append("t.utilizador_id = :uid")
+        p["uid"] = u["id"]
+    elif u["papel"] == "agente":
+        p["eu"], p["meu_dep"] = u["id"], _dep_agente(u["id"])
+        where.append("(t.agente_id = :eu OR t.departamento_id = :meu_dep OR t.departamento_id IS NULL)")
+        if ambito == "meus":
+            where.append("t.agente_id = :eu")
+        elif ambito == "fila":
+            where.append("t.estado = 'aberto' AND t.agente_id IS NULL")
+            ordem = "prioridade"
+
+    # Filtros
+    if estado:
+        estados = [e for e in estado.split(",") if e]
+        if not estados or any(e not in NOME_ESTADO for e in estados):
+            raise HTTPException(422, "Estado inválido.")
+        nomes = [f"e{i}" for i in range(len(estados))]
+        where.append(f"t.estado IN ({', '.join(':' + n for n in nomes)})")
+        p.update(dict(zip(nomes, estados)))
+    if departamento_id is not None:
+        if departamento_id == 0:
+            where.append("t.departamento_id IS NULL")         # 0 = por triar
+        else:
+            where.append("t.departamento_id = :dep")
+            p["dep"] = departamento_id
+    if urgencia:
+        if urgencia not in NOME_PRIORIDADE:
+            raise HTTPException(422, "Prioridade inválida.")
+        where.append("t.urgencia = :urg")
+        p["urg"] = urgencia
+    if agente and e_equipa(u):
+        if agente == "eu":
+            where.append("t.agente_id = :ag")
+            p["ag"] = u["id"]
+        elif agente == "nenhum":
+            where.append("t.agente_id IS NULL")
+        elif agente.isdigit():
+            where.append("t.agente_id = :ag")
+            p["ag"] = int(agente)
+        else:
+            raise HTTPException(422, "Filtro de agente inválido.")
+    if q and q.strip():
+        termo = q.strip()[:100]
+        condicao = "t.assunto LIKE :q OR t.descricao LIKE :q"
+        if e_equipa(u):
+            condicao += " OR u.nome LIKE :q"
+        if termo.lstrip("#").isdigit():
+            condicao += " OR t.id = :qid"
+            p["qid"] = int(termo.lstrip("#"))
+        where.append(f"({condicao})")
+        p["q"] = f"%{termo}%"
+
+    if ordem == "prioridade":
+        ordenar = ("FIELD(t.urgencia, 'alta', 'media', 'baixa') = 0, "
+                   "FIELD(t.urgencia, 'alta', 'media', 'baixa'), t.criado_em")
+    else:
+        ordenar = "t.atualizado_em DESC, t.id DESC"
+    sql = SQL_TICKET + (" WHERE " + " AND ".join(where) if where else "")
+    return db.ler(sql + f" ORDER BY {ordenar} LIMIT 300", **p)
+
+
+@app.get("/tickets/{tid}")
+def ver_ticket(tid: int, u=Depends(utilizador_atual)):
+    t = _detalhe(tid, notas=e_equipa(u))
+    if t is None or not _pode_ver(u, t):
+        raise HTTPException(404, "Pedido não encontrado.")
+    return t
+
+
+@app.post("/tickets/{tid}/mensagens", status_code=201)
+def responder(tid: int, dados: NovaMensagem, request: Request, u=Depends(utilizador_atual)):
+    equipa = e_equipa(u)
+    if dados.interna and not equipa:
+        raise HTTPException(403, "Só a equipa de apoio pode escrever notas internas.")
+    with db.transacao() as conn:
+        t = _bloquear_ticket(conn, tid, u)
+        if t["estado"] == "fechado":
+            raise HTTPException(409, "Este pedido está fechado.")
+        conteudo = dados.conteudo.strip()
+        if not conteudo:
+            raise HTTPException(422, "A mensagem está vazia.")
+
+        if dados.interna:
+            _msg(conn, tid, "nota", conteudo, u["id"])
+            auditar(request, u["id"], "nota_interna", f"ticket {tid}", conn)
+            return _detalhe(tid, conn, notas=True)
+
+        dono = t["utilizador_id"] == u["id"]
+        _msg(conn, tid, "utilizador" if dono else "agente", conteudo, u["id"])
+
+        # Quem submeteu respondeu ao que a equipa pediu: volta a "Em análise".
+        if dono and t["estado"] == "a_aguardar":
+            executar(conn, "UPDATE tickets SET estado = 'atribuido' WHERE id = :t", t=tid)
+            _msg(conn, tid, "sistema", "Resposta recebida: o pedido voltou ao estado «Em análise».")
+        # Um agente que responde a um pedido da fila fica com ele.
+        if u["papel"] == "agente" and t["agente_id"] is None and t["estado"] == "aberto":
+            executar(conn, "UPDATE tickets SET agente_id = :a, estado = 'atribuido', "
+                           "departamento_id = COALESCE(departamento_id, :d) WHERE id = :t",
+                     a=u["id"], d=_dep_agente(u["id"]), t=tid)
+            _msg(conn, tid, "sistema", f"Pedido assumido por {u['nome']}.")
+        auditar(request, u["id"], "mensagem", f"ticket {tid}", conn)
+        return _detalhe(tid, conn, notas=equipa)
+
+
+@app.post("/tickets/{tid}/acoes")
+def acao_ticket(tid: int, dados: Acao, request: Request, u=Depends(utilizador_atual)):
+    acao = dados.acao
+
+    # Escalar: o pedido de agente à IA (CSP) é feito antes da transação.
+    novo_agente, motivo = None, None
+    if acao == "escalar":
+        t0 = _detalhe(tid)
+        if t0 is None or t0["utilizador_id"] != u["id"]:
+            raise HTTPException(404, "Pedido não encontrado.")
+        if t0["departamento_id"]:
+            novo_agente, motivo = _escolher_agente(t0["departamento_id"], t0["urgencia"] or "media")
+
+    with db.transacao() as conn:
+        t = _bloquear_ticket(conn, tid, u)
+        dono = t["utilizador_id"] == u["id"]
+
+        if acao == "escalar":
+            if not dono or t["estado"] != "resolvido_ia":
+                raise HTTPException(409, "Só pode pedir um humano num pedido respondido pela IA.")
+            if novo_agente:
+                _atribuir(conn, tid, novo_agente, "Pedido encaminhado para atendimento humano e "
+                          f"atribuído a {_nome_utilizador(conn, novo_agente)} pelo algoritmo (CSP).")
+            else:
+                executar(conn, "UPDATE tickets SET estado = 'aberto' WHERE id = :t", t=tid)
+                _msg(conn, tid, "sistema", "Pedido encaminhado para a fila de atendimento humano. "
+                                           + (motivo or ""))
+
+        elif acao == "assumir":
+            if u["papel"] != "agente":
+                raise HTTPException(403, "Só um agente pode assumir pedidos.")
+            r = executar(conn, "UPDATE tickets SET agente_id = :a, estado = 'atribuido', "
+                               "departamento_id = COALESCE(departamento_id, :d) "
+                               "WHERE id = :t AND agente_id IS NULL AND estado = 'aberto'",
+                         a=u["id"], d=_dep_agente(u["id"]), t=tid)
+            if r.rowcount == 0:
+                raise HTTPException(409, "Este pedido já foi assumido por outro agente.")
+            _msg(conn, tid, "sistema", f"Pedido assumido por {u['nome']}.")
+
+        elif acao == "fechar":
+            if not (dono or e_equipa(u)):
+                raise HTTPException(403, "Não pode fechar este pedido.")
+            if t["estado"] == "fechado":
+                raise HTTPException(409, "Este pedido já está fechado.")
+            executar(conn, "UPDATE tickets SET estado = 'fechado', fechado_em = NOW() WHERE id = :t", t=tid)
+            _msg(conn, tid, "sistema", f"Pedido fechado por {u['nome']}.")
+
+        elif acao == "reabrir":
+            if not dono or t["estado"] != "resolvido":
+                raise HTTPException(409, "Só pode reabrir um pedido resolvido.")
+            novo = "atribuido" if t["agente_id"] else "aberto"
+            executar(conn, "UPDATE tickets SET estado = :e WHERE id = :t", e=novo, t=tid)
+            _msg(conn, tid, "sistema", f"Pedido reaberto por {u['nome']}: voltou ao estado "
+                                       f"«{NOME_ESTADO[novo]}».")
+
+        auditar(request, u["id"], f"ticket_{acao}", f"ticket {tid}", conn)
+        return _detalhe(tid, conn, notas=e_equipa(u))
+
+
+@app.patch("/tickets/{tid}")
+def gerir_ticket(tid: int, dados: AlteraTicket, request: Request,
+                 u=Depends(exigir_papel(*EQUIPA))):
+    """Área da equipa: alterar estado, categoria, prioridade e agente responsável."""
+    enviados = dados.model_fields_set
+    if not enviados:
+        raise HTTPException(422, "Não há alterações.")
+
+    with db.transacao() as conn:
+        t = _bloquear_ticket(conn, tid, u)
+        meu_dep = _dep_agente(u["id"]) if u["papel"] == "agente" else None
+
+        dep = t["departamento_id"]
+        if "departamento_id" in enviados and dados.departamento_id != dep:
+            if dados.departamento_id is None:
+                raise HTTPException(422, "Escolha uma categoria.")
+            dep = _categoria_ativa(dados.departamento_id, conn)["id"]
+
+        agente = t["agente_id"]
+        if "agente_id" in enviados:
+            agente = dados.agente_id
+        elif dep != t["departamento_id"] and agente is not None:
+            agente = None                                    # mudou de categoria: sai do agente antigo
+        estado = dados.estado if "estado" in enviados and dados.estado else t["estado"]
+        if estado == "aberto" and "estado" in enviados:
+            agente = None                                    # "Novo" = de volta à fila, sem agente
+        if agente is None and estado in ("atribuido", "a_aguardar") and "estado" not in enviados:
+            estado = "aberto"                                # perdeu o agente: volta à fila
+
+        if agente is not None:
+            a = executar(conn, "SELECT a.departamento_id FROM agentes a JOIN utilizadores x "
+                               "ON x.id = a.utilizador_id WHERE a.utilizador_id = :a "
+                               "AND x.ativo = TRUE AND x.papel = 'agente'", a=agente).first()
+            if a is None:
+                raise HTTPException(422, "Agente inválido ou inativo.")
+            if dep is None:
+                dep = a[0]
+            elif a[0] != dep:
+                raise HTTPException(422, "Esse agente não pertence à categoria do pedido.")
+            if u["papel"] == "agente" and a[0] != meu_dep:
+                raise HTTPException(403, "Só pode atribuir pedidos a agentes da sua categoria.")
+            if estado == "aberto":
+                estado = "atribuido"
+        elif estado in ("atribuido", "a_aguardar"):
+            if u["papel"] == "agente" and dep in (None, meu_dep):
+                agente = u["id"]                             # o agente fica com o pedido
+                dep = meu_dep
+            else:
+                raise HTTPException(422, "Para este estado o pedido precisa de um agente "
+                                         "da categoria do pedido.")
+
+        urg = dados.urgencia if "urgencia" in enviados and dados.urgencia else t["urgencia"]
+        fechado_em = "NOW()" if estado == "fechado" and t["estado"] != "fechado" else \
+                     ("NULL" if estado != "fechado" else "fechado_em")
+        origem = "manual" if dep != t["departamento_id"] else t["origem_triagem"]
+        executar(conn, f"UPDATE tickets SET estado = :e, departamento_id = :d, urgencia = :urg, "
+                       f"agente_id = :a, origem_triagem = :o, fechado_em = {fechado_em} WHERE id = :t",
+                 e=estado, d=dep, urg=urg, a=agente, o=origem, t=tid)
+
+        # Histórico: uma entrada por alteração
+        quem = u["nome"]
+        if dep != t["departamento_id"]:
+            _msg(conn, tid, "sistema", f"Categoria alterada para «{_nome_dep(conn, dep)}» por {quem}.")
+        if urg != t["urgencia"]:
+            _msg(conn, tid, "sistema", f"Prioridade alterada para {NOME_PRIORIDADE[urg]} por {quem}.")
+        if agente != t["agente_id"]:
+            if agente is None:
+                _msg(conn, tid, "sistema", f"Agente retirado por {quem}: o pedido está na fila.")
+            elif agente == u["id"]:
+                _msg(conn, tid, "sistema", f"Pedido assumido por {quem}.")
+            else:
+                _msg(conn, tid, "sistema", f"Atribuído a {_nome_utilizador(conn, agente)} por {quem}.")
+        if estado != t["estado"]:
+            _msg(conn, tid, "sistema", f"Estado alterado para «{NOME_ESTADO[estado]}» por {quem}.")
+
+        auditar(request, u["id"], "ticket_gerido", f"ticket {tid}: {', '.join(sorted(enviados))}", conn)
+        return _detalhe(tid, conn, notas=True)
+
+
+# ================================================================ agentes e estatísticas
+@app.get("/agentes")
+def listar_agentes(u=Depends(exigir_papel(*EQUIPA))):
+    linhas = db.ler(SQL_AGENTES + " ORDER BY d.nome, u.nome")
+    for a in linhas:
+        a["hora_inicio"], a["hora_fim"] = _hora(a["hora_inicio"]), _hora(a["hora_fim"])
+        a["disponivel"] = bool(a["disponivel"])
+    return linhas
+
+
+def _guardar_agente(conn, uid, d, criar):
+    """Cria ou atualiza a linha de agente (especialidade, carga máxima, horário)."""
+    if d.departamento_id is not None:
+        _categoria_ativa(d.departamento_id, conn)
+    if criar:
+        if d.departamento_id is None:
+            raise HTTPException(422, "Um agente precisa de uma categoria.")
+        executar(conn, "INSERT INTO agentes (utilizador_id, departamento_id, max_tickets_ativos, "
+                       "hora_inicio, hora_fim, disponivel) VALUES (:u, :d, :m, :hi, :hf, :disp)",
+                 u=uid, d=d.departamento_id, m=d.max_tickets_ativos or 5,
+                 hi=d.hora_inicio or "09:00", hf=d.hora_fim or "18:00",
+                 disp=True if d.disponivel is None else d.disponivel)
+    else:
+        executar(conn, "UPDATE agentes SET departamento_id = COALESCE(:d, departamento_id), "
+                       "max_tickets_ativos = COALESCE(:m, max_tickets_ativos), "
+                       "hora_inicio = COALESCE(:hi, hora_inicio), hora_fim = COALESCE(:hf, hora_fim), "
+                       "disponivel = COALESCE(:disp, disponivel) WHERE utilizador_id = :u",
+                 u=uid, d=d.departamento_id, m=d.max_tickets_ativos, hi=d.hora_inicio,
+                 hf=d.hora_fim, disp=d.disponivel)
+
+
+@app.patch("/agentes/{aid}")
+def alterar_agente(aid: int, dados: DadosAgente, request: Request,
+                   u=Depends(exigir_papel("admin"))):
+    with db.transacao() as conn:
+        if executar(conn, "SELECT 1 FROM agentes WHERE utilizador_id = :a", a=aid).first() is None:
+            raise HTTPException(404, "Agente não encontrado.")
+        _guardar_agente(conn, aid, dados, criar=False)
+        auditar(request, u["id"], "agente_alterado", f"agente {aid}", conn)
+    return {"ok": True}
+
+
+@app.post("/fila/distribuir")
+def distribuir_fila(request: Request, u=Depends(exigir_papel("admin"))):
+    """Distribui de uma vez todos os pedidos da fila pelos agentes, resolvendo um CSP."""
+    fila = db.ler("SELECT id, departamento_id, urgencia FROM tickets "
+                  "WHERE estado = 'aberto' AND agente_id IS NULL ORDER BY criado_em LIMIT 200")
+    if not fila:
+        return {"atribuidos": 0, "na_fila": 0, "detalhe": [], "mensagem": "A fila está vazia."}
+    r = ia.atribuir(fila, _agentes_para_csp())
+    if not isinstance(r, dict) or not isinstance(r.get("atribuicoes"), dict):
+        raise HTTPException(503, "O serviço de IA está indisponível. Tente mais tarde.")
+
+    nomes = {a["id"]: a["nome"] for a in db.ler(SQL_AGENTES)}
+    detalhe, atribuidos = [], 0
+    with db.transacao() as conn:
+        for t in fila:
+            agente = r["atribuicoes"].get(str(t["id"]))
+            if agente in nomes:
+                # Só atribui se o pedido continuar na fila (outro agente pode tê-lo assumido entretanto).
+                feito = executar(conn, "UPDATE tickets SET agente_id = :a, estado = 'atribuido' "
+                                       "WHERE id = :t AND agente_id IS NULL AND estado = 'aberto'",
+                                 a=agente, t=t["id"]).rowcount
+                if feito:
+                    atribuidos += 1
+                    _msg(conn, t["id"], "sistema",
+                         f"Atribuído a {nomes[agente]} pela distribuição automática da fila (CSP).")
+                    detalhe.append({"ticket": t["id"], "agente": nomes[agente]})
+                    continue
+            detalhe.append({"ticket": t["id"], "agente": None,
+                            "motivo": (r.get("motivos") or {}).get(str(t["id"]), "Já não estava na fila.")})
+        auditar(request, u["id"], "fila_distribuida", f"{atribuidos} de {len(fila)} pedidos", conn)
+    return {
+        "atribuidos": atribuidos, "na_fila": len(fila) - atribuidos, "detalhe": detalhe,
+        "nos_explorados": r.get("nos_explorados"), "otimo": r.get("otimo"),
+        "tempo_ms": r.get("tempo_ms"), "hora": r.get("hora"), "instancia": r.get("instancia"),
+    }
+
+
+@app.get("/ia/modelo")
+def modelo_ia(u=Depends(exigir_papel("admin"))):
+    r = ia.metricas()
+    if r is None:
+        raise HTTPException(503, "O serviço de IA está indisponível.")
+    return r
+
+
+@app.get("/estatisticas")
+def estatisticas(u=Depends(exigir_papel(*EQUIPA))):
+    def contagem(sql):
+        return {str(r["chave"]): r["n"] for r in db.ler(sql)}
+
+    return {
+        "total": db.ler("SELECT COUNT(*) AS n FROM tickets")[0]["n"],
+        "por_estado": contagem("SELECT estado AS chave, COUNT(*) AS n FROM tickets GROUP BY estado"),
+        "por_departamento": contagem(
+            "SELECT COALESCE(d.nome, 'Por triar') AS chave, COUNT(*) AS n FROM tickets t "
+            "LEFT JOIN departamentos d ON d.id = t.departamento_id GROUP BY chave"),
+        "por_urgencia": contagem(
+            "SELECT COALESCE(urgencia, 'sem') AS chave, COUNT(*) AS n FROM tickets "
+            "WHERE estado NOT IN ('resolvido', 'resolvido_ia', 'fechado') GROUP BY chave"),
+        "por_origem": contagem(
+            "SELECT COALESCE(origem_triagem, 'sem triagem') AS chave, COUNT(*) AS n "
+            "FROM tickets GROUP BY chave"),
+        "respondidos_ia": db.ler(
+            "SELECT COUNT(DISTINCT ticket_id) AS n FROM mensagens WHERE tipo = 'ia'")[0]["n"],
+    }
+
+
+# ================================================================ administração de utilizadores
+SQL_UTILIZADORES = """
+SELECT u.id, u.nome, u.email, u.papel, u.ativo, u.criado_em,
+       a.departamento_id, d.nome AS departamento_nome, a.max_tickets_ativos,
+       a.hora_inicio, a.hora_fim, a.disponivel
+FROM utilizadores u
+LEFT JOIN agentes a ON a.utilizador_id = u.id
+LEFT JOIN departamentos d ON d.id = a.departamento_id
+"""
+
+
+def _formatar_utilizador(x):
+    x["ativo"] = bool(x["ativo"])
+    if x["papel"] == "agente" and x["departamento_id"] is not None:
+        x["hora_inicio"], x["hora_fim"] = _hora(x["hora_inicio"]), _hora(x["hora_fim"])
+        x["disponivel"] = bool(x["disponivel"])
+    else:
+        for k in ("departamento_id", "departamento_nome", "max_tickets_ativos",
+                  "hora_inicio", "hora_fim", "disponivel"):
+            x[k] = None
+    return x
+
+
+@app.get("/admin/utilizadores")
+def listar_utilizadores(q: str = "", papel: Optional[str] = None,
+                        u=Depends(exigir_papel("admin"))):
+    where, p = [], {}
+    if q.strip():
+        where.append("(u.nome LIKE :q OR u.email LIKE :q)")
+        p["q"] = f"%{q.strip()[:100]}%"
+    if papel:
+        if papel not in PAPEIS:
+            raise HTTPException(422, "Papel inválido.")
+        where.append("u.papel = :p")
+        p["p"] = papel
+    sql = SQL_UTILIZADORES + (" WHERE " + " AND ".join(where) if where else "")
+    return [_formatar_utilizador(x) for x in db.ler(sql + " ORDER BY u.ativo DESC, u.nome LIMIT 500", **p)]
+
+
+@app.post("/admin/utilizadores", status_code=201)
+def criar_utilizador(dados: NovoUtilizador, request: Request, u=Depends(exigir_papel("admin"))):
+    email = _email_valido(dados.email)
+    with db.transacao() as conn:
+        try:
+            r = executar(conn, "INSERT INTO utilizadores (nome, email, password_hash, papel) "
+                               "VALUES (:n, :e, :h, :p)",
+                         n=dados.nome.strip(), e=email, h=hash_password(dados.password), p=dados.papel)
+        except IntegrityError:
+            raise HTTPException(409, "Já existe uma conta com este email.")
+        uid = r.lastrowid
+        if dados.papel == "agente":
+            _guardar_agente(conn, uid, dados, criar=True)
+        auditar(request, u["id"], "utilizador_criado", f"{email} ({dados.papel})", conn)
+    return {"id": uid}
+
+
+@app.patch("/admin/utilizadores/{uid}")
+def alterar_utilizador(uid: int, dados: AlteraUtilizador, request: Request,
+                       u=Depends(exigir_papel("admin"))):
+    with db.transacao() as conn:
+        atual = executar(conn, "SELECT id, nome, papel, ativo FROM utilizadores WHERE id = :u FOR UPDATE",
+                         u=uid).first()
+        if atual is None:
+            raise HTTPException(404, "Utilizador não encontrado.")
+        atual = dict(atual._mapping)
+        if uid == u["id"] and ((dados.papel and dados.papel != "admin") or dados.ativo is False):
+            raise HTTPException(409, "Não pode retirar o seu próprio acesso de administrador.")
+
+        papel = dados.papel or atual["papel"]
+        executar(conn, "UPDATE utilizadores SET nome = COALESCE(:n, nome), papel = :p, "
+                       "ativo = COALESCE(:a, ativo) WHERE id = :u",
+                 n=dados.nome.strip() if dados.nome else None, p=papel, a=dados.ativo, u=uid)
+        if dados.nova_password:
+            executar(conn, "UPDATE utilizadores SET password_hash = :h WHERE id = :u",
+                     h=hash_password(dados.nova_password), u=uid)
+
+        tem_agente = executar(conn, "SELECT 1 FROM agentes WHERE utilizador_id = :u", u=uid).first()
+        if papel == "agente":
+            if atual["papel"] != "agente" and dados.disponivel is None:
+                dados.disponivel = True
+            _guardar_agente(conn, uid, dados, criar=tem_agente is None)
+        elif atual["papel"] == "agente" and tem_agente:
+            # Deixa de ser agente: a linha fica (histórico), mas sai da atribuição automática.
+            executar(conn, "UPDATE agentes SET disponivel = FALSE WHERE utilizador_id = :u", u=uid)
+
+        if atual["papel"] == "agente" and (papel != "agente" or dados.ativo is False):
+            _devolver_a_fila(conn, uid, f"{atual['nome']} deixou de estar na equipa de apoio.")
+        auditar(request, u["id"], "utilizador_alterado", f"utilizador {uid}", conn)
+    return {"ok": True}
+
+
+# ================================================================ base de conhecimento
+@app.get("/artigos")
+def listar_artigos(q: str = "", departamento_id: Optional[int] = None,
+                   u=Depends(utilizador_atual)):
+    where, p = [], {}
+    if q.strip():
+        where.append("(a.titulo LIKE :q OR a.conteudo LIKE :q OR a.palavras_chave LIKE :q)")
+        p["q"] = f"%{q.strip()[:100]}%"
+    if departamento_id:
+        where.append("a.departamento_id = :d")
+        p["d"] = departamento_id
+    sql = ("SELECT a.id, a.titulo, a.conteudo, a.palavras_chave, a.departamento_id, "
+           "d.nome AS departamento_nome, a.atualizado_em "
+           "FROM artigos a JOIN departamentos d ON d.id = a.departamento_id")
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    return db.ler(sql + " ORDER BY d.nome, a.titulo", **p)
+
+
+@app.post("/artigos", status_code=201)
+def criar_artigo(dados: NovoArtigo, request: Request,
+                 u=Depends(exigir_papel(*EQUIPA))):
+    with db.transacao() as conn:
+        _categoria_ativa(dados.departamento_id, conn)
+        r = executar(conn, "INSERT INTO artigos (departamento_id, titulo, conteudo, "
+                           "palavras_chave, criado_por) VALUES (:d, :t, :c, :k, :u)",
+                     d=dados.departamento_id, t=dados.titulo.strip(), c=dados.conteudo.strip(),
+                     k=dados.palavras_chave.strip(), u=u["id"])
+        auditar(request, u["id"], "artigo_criado", f"artigo {r.lastrowid}", conn)
+    return {"id": r.lastrowid}
+
+
+# ================================================================ auditoria
+@app.get("/auditoria")
+def ver_auditoria(u=Depends(exigir_papel("admin"))):
+    return db.ler("""
+        SELECT a.id, a.criado_em, a.acao, a.detalhe, a.ip, a.no_backend,
+               a.utilizador_id, x.nome AS utilizador_nome
+        FROM auditoria a LEFT JOIN utilizadores x ON x.id = a.utilizador_id
+        ORDER BY a.id DESC LIMIT 100""")

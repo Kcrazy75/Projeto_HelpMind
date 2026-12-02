@@ -1,5 +1,5 @@
 services:
-  # ---------- Load balancers (2 instâncias) ----------
+  # ---------- Load balancers (2 instancias) ----------
   nginx1:
     image: nginx:latest
     ports:
@@ -16,7 +16,7 @@ services:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on: [frontend1, frontend2, backend1, backend2]
 
-  # ---------- Frontend (2 instâncias) ----------
+  # ---------- Frontend (2 instancias) ----------
   frontend1:
     image: nginx:latest
     environment:
@@ -33,13 +33,16 @@ services:
       - ./frontend/html:/usr/share/nginx/html:ro
       - ./frontend/default.conf.template:/etc/nginx/templates/default.conf.template:ro
 
-  # ---------- Backend (2 instâncias) ----------
+  # ---------- Backend (2 instancias) ----------
   backend1:
     build: ./backend
     environment:
-      - NODE_ID=1
-      - DB_PRIMARY_URL=mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}
-      - DB_REPLICA_URL=mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db2:3306/${DB_NAME}
+      NODE_ID: "1"
+      DB_PRIMARY_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}?charset=utf8mb4
+      DB_REPLICA_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db2:3306/${DB_NAME}?charset=utf8mb4
+      JWT_SECRET: ${JWT_SECRET}
+      AI_URLS: http://ai1:8001,http://ai2:8001
+      LIMIAR_CONFIANCA: "0.5"
     depends_on:
       db1:
         condition: service_healthy
@@ -47,23 +50,52 @@ services:
   backend2:
     build: ./backend
     environment:
-      - NODE_ID=2
-      - DB_PRIMARY_URL=mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}
-      - DB_REPLICA_URL=mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db2:3306/${DB_NAME}
+      NODE_ID: "2"
+      DB_PRIMARY_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}?charset=utf8mb4
+      DB_REPLICA_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db2:3306/${DB_NAME}?charset=utf8mb4
+      JWT_SECRET: ${JWT_SECRET}
+      AI_URLS: http://ai1:8001,http://ai2:8001
+      LIMIAR_CONFIANCA: "0.5"
     depends_on:
       db1:
         condition: service_healthy
 
-  # ---------- Base de dados: primária + réplica ----------
+  # ---------- Servico de IA (2 instancias) ----------
+  ai1:
+    build: ./ai-service
+    image: helpmind-ai:latest
+    environment:
+      INSTANCIA: "1"
+      DB_PRIMARY_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}?charset=utf8mb4
+      DB_REPLICA_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db2:3306/${DB_NAME}?charset=utf8mb4
+      LIMIAR_SIMILARIDADE: "0.25"
+    depends_on:
+      db1:
+        condition: service_healthy
+
+  ai2:
+    build: ./ai-service
+    image: helpmind-ai:latest
+    environment:
+      INSTANCIA: "2"
+      DB_PRIMARY_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}?charset=utf8mb4
+      DB_REPLICA_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db2:3306/${DB_NAME}?charset=utf8mb4
+      LIMIAR_SIMILARIDADE: "0.25"
+    depends_on:
+      db1:
+        condition: service_healthy
+
+  # ---------- Base de dados: primaria + replica ----------
   db1:
     image: mysql:8.0
-    command: --server-id=1 --log-bin=mysql-bin --gtid-mode=ON --enforce-gtid-consistency=ON
+    command: --server-id=1 --log-bin=mysql-bin --gtid-mode=ON --enforce-gtid-consistency=ON --character-set-server=utf8mb4
     env_file: .env
     environment:
       - MYSQL_INITDB_SKIP_TZINFO=1
     volumes:
       - db1_data:/var/lib/mysql
       - ./db/primary-init.sh:/docker-entrypoint-initdb.d/01-primary-init.sh:ro
+      - ./db/schema:/schema:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 5s
@@ -72,7 +104,7 @@ services:
 
   db2:
     image: mysql:8.0
-    command: --server-id=2 --log-bin=mysql-bin --gtid-mode=ON --enforce-gtid-consistency=ON --read-only=ON
+    command: --server-id=2 --log-bin=mysql-bin --gtid-mode=ON --enforce-gtid-consistency=ON --character-set-server=utf8mb4 --read-only=ON
     env_file: .env
     environment:
       - MYSQL_INITDB_SKIP_TZINFO=1

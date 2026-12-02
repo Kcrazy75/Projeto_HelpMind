@@ -1,30 +1,38 @@
 <!DOCTYPE html>
-<html lang="pt">
+<html lang="pt-PT">
 <head>
-  <meta charset="UTF-8">
-  <title>Help Mind</title>
-  <style>
-    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
-    button { padding: 8px 16px; cursor: pointer; }
-    pre { background: #f0f0f0; padding: 12px; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Help Mind: pedidos de apoio para estudantes e docentes.">
+    <title>Help Mind</title>
+    <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-  <h1>Help Mind</h1>
-  <p>Página servida pelo <strong>frontend __FRONTEND_ID__</strong></p>
-  <button onclick="testar()">Testar backend</button>
-  <pre id="resultado">Clica no botão.</pre>
+    <a class="saltar" href="#conteudo">Saltar para o conteúdo</a>
+    <header class="topo">
+        <div class="topo-interior">
+            <a href="#/" class="marca" aria-label="Help Mind, página inicial">
+                <span class="marca-icone" aria-hidden="true">HM</span>
+                <span>
+                    <strong>Help Mind</strong>
+                    <small>Sistema Inteligente de Suporte Académico</small>
+                </span>
+            </a>
+            <nav id="menu" class="menu" aria-label="Navegação principal"></nav>
+            <div id="sessao" class="sessao"></div>
+        </div>
+    </header>
 
-  <script>
-    async function testar() {
-      const el = document.getElementById("resultado");
-      try {
-        const r = await fetch("/api/health");
-        el.textContent = JSON.stringify(await r.json(), null, 2);
-      } catch (e) {
-        el.textContent = "Erro: " + e;
-      }
-    }
-  </script>
+    <main id="conteudo" class="conteudo" tabindex="-1"></main>
+
+    <footer class="rodape">
+        <span>Frontend <strong id="no-frontend">__FRONTEND_ID__</strong></span>
+        <span>Backend <strong id="no-backend">–</strong></span>
+        <span id="estado-sistema" aria-live="polite">A verificar o sistema…</span>
+    </footer>
+
+    <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+
+    <script src="app.js"></script>
 </body>
 </html>
