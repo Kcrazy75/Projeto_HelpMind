@@ -54,8 +54,8 @@ def main():
     metricas = {
         "treinado_em": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "exemplos": len(textos),
-        "modelo": "TF-IDF (palavras 1-2 + letras 3-5) + Regressao Logistica",
-        "validacao": "Validacao cruzada estratificada em 5 partes",
+        "modelo": "TF-IDF (palavras 1-2 + letras 3-5) + Regressão Logística",
+        "validacao": "Validação cruzada estratificada em 5 partes",
     }
     PASTA_MODELO.mkdir(exist_ok=True)
 
