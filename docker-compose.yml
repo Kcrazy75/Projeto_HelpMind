@@ -104,7 +104,8 @@ services:
 
   db2:
     image: mysql:8.0
-    command: --server-id=2 --log-bin=mysql-bin --gtid-mode=ON --enforce-gtid-consistency=ON --character-set-server=utf8mb4 --read-only=ON
+    hostname: db2
+    command: --server-id=2 --log-bin=mysql-bin --gtid-mode=ON --enforce-gtid-consistency=ON --character-set-server=utf8mb4 --read-only=ON --relay-log=db2-relay-bin --relay-log-recovery=ON
     env_file: .env
     environment:
       - MYSQL_INITDB_SKIP_TZINFO=1
