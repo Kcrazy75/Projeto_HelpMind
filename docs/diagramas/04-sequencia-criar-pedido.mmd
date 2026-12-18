@@ -1,0 +1,32 @@
+---
+title: Help Mind - Sequência - submeter um pedido
+---
+sequenceDiagram
+    autonumber
+    actor U as Estudante
+    participant F as Frontend (app.js)
+    participant N as nginx (load balancer)
+    participant B as Backend (FastAPI)
+    participant I as Serviço de IA
+    participant R as db2 (réplica)
+    participant P as db1 (primária)
+
+    U->>F: Preenche assunto, descrição,<br/>categoria e prioridade (opcionais)
+    F->>N: POST /api/tickets (token JWT)
+    N->>B: encaminha para backend1 ou backend2
+    B->>B: valida token e papel
+    B->>I: POST /triar {assunto, descricao}
+    I->>R: lê artigos (cache 60 s)
+    I-->>B: categoria, prioridade, confiança,<br/>palavras determinantes, artigo
+    alt confiança e semelhança altas, prioridade não alta
+        B->>P: BEGIN, INSERT ticket (resolvido_ia),<br/>mensagens (IA + sistema), auditoria, COMMIT
+    else precisa de uma pessoa
+        B->>R: lê agentes (carga, horário, disponibilidade)
+        B->>I: POST /atribuir {ticket, agentes}
+        I-->>B: agente escolhido pelo CSP (ou motivo)
+        B->>P: BEGIN, INSERT ticket (atribuido ou aberto),<br/>mensagens, auditoria, COMMIT
+    end
+    P-->>R: replicação assíncrona (GTID)
+    B-->>N: 201 + pedido com histórico
+    N-->>F: resposta
+    F-->>U: mostra o pedido e o estado

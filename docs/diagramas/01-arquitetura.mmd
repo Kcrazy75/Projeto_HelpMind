@@ -1,0 +1,60 @@
+---
+title: Help Mind - Arquitetura e implantação (Docker Compose)
+---
+flowchart LR
+    U(["Browser<br/>estudantes, docentes,<br/>agentes, administradores"])
+
+    subgraph HOST["Servidor Docker - rede interna do docker-compose"]
+        direction LR
+        subgraph LB["Load balancers (nginx)"]
+            direction TB
+            N1["nginx1<br/>porta 80"]
+            N2["nginx2<br/>porta 8080"]
+        end
+        subgraph FE["Frontend (nginx + HTML/CSS/JS)"]
+            direction TB
+            F1["frontend1"]
+            F2["frontend2"]
+        end
+        subgraph BE["Backend (Python FastAPI)"]
+            direction TB
+            B1["backend1"]
+            B2["backend2"]
+        end
+        subgraph IA["Serviço de IA (FastAPI + scikit-learn)"]
+            direction TB
+            A1["ai1"]
+            A2["ai2"]
+        end
+        subgraph BD["Base de dados (MySQL 8)"]
+            direction TB
+            DB1[("db1 - primária<br/>escritas")]
+            DB2[("db2 - réplica<br/>leituras")]
+        end
+    end
+
+    U -->|"HTTP"| LB
+    LB -->|"pedidos /"| FE
+    LB -->|"pedidos /api/<br/>repartição + failover"| BE
+    BE -->|"triagem e CSP<br/>failover + circuit breaker"| IA
+    BE -->|"escritas"| DB1
+    BE -->|"leituras"| DB2
+    IA -.->|"artigos"| DB2
+    DB1 ==>|"replicação GTID"| DB2
+
+    classDef caixa fill:#ffffff,stroke:#5f5e5a,color:#2c2c2a
+    classDef lb fill:#e6f1fb,stroke:#185fa5,color:#0c447c
+    classDef be fill:#e1f5ee,stroke:#0f6e56,color:#085041
+    classDef ia fill:#eeedfe,stroke:#534ab7,color:#3c3489
+    classDef bd fill:#faeeda,stroke:#854f0b,color:#633806
+    class N1,N2 lb
+    class F1,F2 caixa
+    class B1,B2 be
+    class A1,A2 ia
+    class DB1,DB2 bd
+    style HOST fill:#f6f8fa,stroke:#888780
+    style LB fill:#ffffff,stroke:#185fa5
+    style FE fill:#ffffff,stroke:#5f5e5a
+    style BE fill:#ffffff,stroke:#0f6e56
+    style IA fill:#ffffff,stroke:#534ab7
+    style BD fill:#ffffff,stroke:#854f0b

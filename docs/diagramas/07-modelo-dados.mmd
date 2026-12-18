@@ -1,0 +1,69 @@
+---
+title: Help Mind - Modelo de dados (MySQL)
+---
+erDiagram
+    DEPARTAMENTOS ||--o{ AGENTES : "especialidade"
+    DEPARTAMENTOS ||--o{ TICKETS : "categoria"
+    DEPARTAMENTOS ||--o{ ARTIGOS : "tema"
+    UTILIZADORES ||--o| AGENTES : "é"
+    UTILIZADORES ||--o{ TICKETS : "abre"
+    AGENTES ||--o{ TICKETS : "atende"
+    TICKETS ||--o{ MENSAGENS : "tem"
+    UTILIZADORES ||--o{ MENSAGENS : "escreve"
+
+    DEPARTAMENTOS {
+        int id PK
+        string codigo
+        string nome
+        bool ativo
+    }
+    UTILIZADORES {
+        int id PK
+        string nome
+        string email
+        string password_hash
+        enum papel
+        bool ativo
+    }
+    AGENTES {
+        int utilizador_id PK
+        int departamento_id FK
+        int max_tickets_ativos
+        time hora_inicio
+        time hora_fim
+        bool disponivel
+    }
+    TICKETS {
+        int id PK
+        int utilizador_id FK
+        string assunto
+        text descricao
+        int departamento_id FK
+        enum urgencia
+        enum estado
+        int agente_id FK
+        enum origem_triagem
+        decimal confianca_ia
+    }
+    MENSAGENS {
+        int id PK
+        int ticket_id FK
+        int autor_id FK
+        enum tipo
+        text conteudo
+    }
+    ARTIGOS {
+        int id PK
+        int departamento_id FK
+        string titulo
+        text conteudo
+        string palavras_chave
+    }
+    AUDITORIA {
+        bigint id PK
+        int utilizador_id
+        string acao
+        string detalhe
+        string ip
+        string no_backend
+    }

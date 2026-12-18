@@ -1,0 +1,39 @@
+---
+title: Help Mind - Diagrama de estados de um pedido
+---
+flowchart LR
+    I(("início"))
+    NOVO(["Novo<br/><small>aberto</small>"])
+    EA(["Em análise<br/><small>atribuido</small>"])
+    AG(["A aguardar resposta<br/><small>a_aguardar</small>"])
+    RIA(["Respondido pela IA<br/><small>resolvido_ia</small>"])
+    RES(["Resolvido<br/><small>resolvido</small>"])
+    F(["Fechado<br/><small>fechado</small>"])
+
+    I -->|"sem agente livre<br/>ou IA indisponível"| NOVO
+    I -->|"CSP escolhe<br/>um agente"| EA
+    I -->|"IA responde<br/>(prioridade não alta)"| RIA
+    NOVO -->|"agente assume<br/>ou é atribuído"| EA
+    EA -->|"equipa resolve"| RES
+    RES -->|"utilizador confirma"| F
+    RIA -->|"utilizador aceita"| F
+    RIA -->|"Falar com<br/>um humano"| EA
+    EA -->|"equipa pede<br/>informação"| AG
+    AG -->|"utilizador<br/>responde"| EA
+    EA -.->|"agente retirado ou<br/>categoria alterada"| NOVO
+    RES -.->|"utilizador<br/>reabre"| EA
+
+    classDef novo fill:#fff4e5,stroke:#e67e22,color:#6b3900
+    classDef analise fill:#e6f1fb,stroke:#3498db,color:#0c447c
+    classDef aguarda fill:#e1f5ee,stroke:#16a085,color:#085041
+    classDef ia fill:#f3ebf8,stroke:#8e44ad,color:#4a235a
+    classDef resolvido fill:#eaf7ef,stroke:#27ae60,color:#1e6b3a
+    classDef fechado fill:#f1efe8,stroke:#95a5a6,color:#444441
+    classDef inicio fill:#2c3e50,stroke:#2c3e50,color:#ffffff
+    class NOVO novo
+    class EA analise
+    class AG aguarda
+    class RIA ia
+    class RES resolvido
+    class F fechado
+    class I inicio

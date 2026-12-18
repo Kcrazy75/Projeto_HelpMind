@@ -1,0 +1,53 @@
+---
+title: Help Mind - Diagrama de componentes
+---
+flowchart TB
+    subgraph FRONT["Frontend - frontend/html"]
+        direction LR
+        APP["app.js<br/>vistas, navegação,<br/>chamadas à API"]
+        CSS["estilo.css"]
+        IDX["index.html"]
+    end
+
+    subgraph BACK["Backend - backend/"]
+        direction LR
+        MAIN["main.py<br/>endpoints REST<br/>regras de negócio"]
+        SEG["seguranca.py<br/>scrypt + JWT<br/>papéis"]
+        DBPY["db.py<br/>primária/réplica<br/>transações"]
+        IAPY["ia.py<br/>cliente da IA<br/>failover, circuit breaker"]
+    end
+
+    subgraph AI["Serviço de IA - ai-service/"]
+        direction LR
+        AIMAIN["main.py<br/>/triar /atribuir /modelo"]
+        CLS["classificador.py<br/>TF-IDF + Regressão<br/>Logística"]
+        CON["conhecimento.py<br/>similaridade do cosseno"]
+        CSP["csp.py<br/>backtracking, MRV,<br/>forward checking"]
+        TRE["treinar.py<br/>treino e avaliação<br/>(no build)"]
+    end
+
+    MYSQL[("MySQL<br/>db1 primária + db2 réplica")]
+
+    APP -->|"HTTP JSON + token JWT"| MAIN
+    MAIN --> SEG
+    MAIN --> DBPY
+    MAIN --> IAPY
+    IAPY -->|"HTTP JSON"| AIMAIN
+    AIMAIN --> CLS
+    AIMAIN --> CON
+    AIMAIN --> CSP
+    TRE -.->|"modelo treinado"| CLS
+    DBPY --> MYSQL
+    CON -.->|"lê artigos"| MYSQL
+
+    style FRONT fill:#ffffff,stroke:#5f5e5a
+    style BACK fill:#ffffff,stroke:#0f6e56
+    style AI fill:#ffffff,stroke:#534ab7
+    classDef f fill:#f6f8fa,stroke:#5f5e5a,color:#2c2c2a
+    classDef b fill:#e1f5ee,stroke:#0f6e56,color:#085041
+    classDef i fill:#eeedfe,stroke:#534ab7,color:#3c3489
+    classDef d fill:#faeeda,stroke:#854f0b,color:#633806
+    class APP,CSS,IDX f
+    class MAIN,SEG,DBPY,IAPY b
+    class AIMAIN,CLS,CON,CSP,TRE i
+    class MYSQL d
