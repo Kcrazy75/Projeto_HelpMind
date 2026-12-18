@@ -1,0 +1,53 @@
+---
+title: Help Mind - Casos de uso
+---
+flowchart LR
+    REQ(["Estudante / Docente"])
+    AG(["Agente de apoio"])
+    ADM(["Administrador"])
+    IAS(["Serviço de IA"])
+
+    subgraph R["Pedidos (requerente)"]
+        direction TB
+        R1(["Submeter pedido<br/>com categoria e prioridade"])
+        R2(["Consultar os seus pedidos<br/>e o histórico"])
+        R3(["Trocar mensagens e<br/>acrescentar informação"])
+        R4(["Aceitar resposta da IA<br/>ou pedir um humano"])
+        R5(["Confirmar, reabrir<br/>ou cancelar pedido"])
+    end
+
+    subgraph E["Área da equipa"]
+        direction TB
+        E1(["Pesquisar e filtrar pedidos"])
+        E2(["Assumir e atribuir pedidos"])
+        E3(["Alterar estado, categoria<br/>e prioridade"])
+        E4(["Responder e escrever<br/>notas internas"])
+        E5(["Gerir base de conhecimento"])
+    end
+
+    subgraph A["Administração"]
+        direction TB
+        A1(["Gerir utilizadores e agentes"])
+        A2(["Gerir categorias"])
+        A3(["Distribuir a fila (CSP)"])
+        A4(["Consultar painel,<br/>métricas da IA e auditoria"])
+    end
+
+    subgraph I["Automação"]
+        direction TB
+        I1(["Classificar pedido (ML)"])
+        I2(["Responder com artigo<br/>da base de conhecimento"])
+        I3(["Atribuir agente (CSP)"])
+    end
+
+    REQ --> R
+    AG --> E
+    ADM --> A
+    ADM -.->|"também usa"| E
+    IAS --> I
+    R1 -.->|"«include»"| I1
+
+    style R fill:#e6f1fb,stroke:#185fa5
+    style E fill:#e1f5ee,stroke:#0f6e56
+    style A fill:#faeeda,stroke:#854f0b
+    style I fill:#eeedfe,stroke:#534ab7

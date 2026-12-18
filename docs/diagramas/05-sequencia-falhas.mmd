@@ -1,0 +1,38 @@
+---
+title: Help Mind - Sequência - tolerância a faltas no backend
+---
+sequenceDiagram
+    autonumber
+    participant N as nginx
+    participant B1 as backend1
+    participant B2 as backend2
+    participant A1 as ai1
+    participant A2 as ai2
+    participant R as db2 (réplica)
+    participant P as db1 (primária)
+
+    Note over N,B1: Falha de um backend
+    N-xB1: pedido (ligação recusada / timeout 2 s)
+    N->>B2: proxy_next_upstream: repete no backend2
+    Note over N: backend1 fica fora 5 s (max_fails=1)
+
+    Note over B2,A2: Falha de uma instância de IA
+    B2-xA1: POST /triar (timeout 3 s)
+    Note over B2: circuit breaker: ai1 em pausa 30 s
+    B2->>A2: POST /triar
+    A2-->>B2: triagem
+
+    Note over B2,P: Falha das duas instâncias de IA
+    B2-xA1: em pausa
+    B2-xA2: falha
+    B2->>P: grava o pedido na fila humana (origem: fallback)
+
+    Note over B2,P: Falha da réplica
+    B2-xR: leitura falha
+    Note over B2: leituras vão à primária durante 10 s
+    B2->>P: SELECT
+
+    Note over B2,P: Falha da primária
+    B2->>R: leituras continuam na réplica
+    B2-xP: escrita falha
+    B2-->>N: 503 "pode consultar, mas não gravar"

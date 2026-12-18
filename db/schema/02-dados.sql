@@ -34,9 +34,9 @@ INSERT INTO agentes (utilizador_id, departamento_id, max_tickets_ativos, hora_in
 
 -- Base de conhecimento
 INSERT INTO artigos (departamento_id, titulo, conteudo, palavras_chave, criado_por) VALUES
-(1, 'Como ligar à rede Wi-Fi eduroam',
- 'Seleciona a rede eduroam. Utilizador: o teu email institucional completo. Password: a mesma do portal do aluno. Em Android escolhe EAP método PEAP e autenticação de fase 2 MSCHAPV2. Se continuar a falhar, esquece a rede no dispositivo e volta a ligar.',
- 'wifi, wi-fi, eduroam, internet, rede, ligação', 1),
+(1, 'Como ligar à rede Wi-Fi EE-Students',
+ 'Seleciona a rede EE-Students. Utilizador: o teu email institucional completo. Password: a mesma do portal do aluno. Em Android escolhe EAP método PEAP e autenticação de fase 2 MSCHAPV2. Se continuar a falhar, esquece a rede no dispositivo e volta a ligar.',
+ 'wifi, wi-fi, ee-students, internet, rede, ligação', 1),
 
 (1, 'Recuperar a password da conta institucional',
  'No portal do aluno carrega em "Esqueci-me da password" e segue o link enviado para o email alternativo registado. O link é válido durante 30 minutos. A nova password tem de ter pelo menos 10 caracteres.',
@@ -72,8 +72,8 @@ INSERT INTO artigos (departamento_id, titulo, conteudo, palavras_chave, criado_p
 
 -- Pedidos de exemplo (fictícios), com pelo menos um em cada estado
 INSERT INTO tickets (id, utilizador_id, assunto, descricao, departamento_id, urgencia, estado, agente_id, origem_triagem, confianca_ia, criado_em, fechado_em) VALUES
-(1,  8,  'Não consigo ligar ao eduroam',
-         'Desde ontem o portátil não liga ao eduroam, diz que as credenciais estão erradas.', 1, 'media', 'resolvido_ia', NULL, 'ia', 0.910, NOW() - INTERVAL 6 DAY, NULL),
+(1,  8,  'Não consigo ligar à rede EE-Students',
+         'Desde ontem o portátil não liga à rede EE-Students, diz que as credenciais estão erradas.', 1, 'media', 'resolvido_ia', NULL, 'ia', 0.910, NOW() - INTERVAL 6 DAY, NULL),
 (2,  8,  'Propina de outubro aparece em atraso',
          'Paguei a propina de outubro no dia 5 mas no portal continua a aparecer em atraso.', 2, 'media', 'a_aguardar', 4, 'ia', 0.860, NOW() - INTERVAL 5 DAY, NULL),
 (3,  9,  'Inscrição em época especial fora de prazo',
@@ -95,8 +95,8 @@ INSERT INTO tickets (id, utilizador_id, assunto, descricao, departamento_id, urg
 
 -- Histórico dos pedidos (as mensagens do tipo 'nota' só são visíveis para a equipa)
 INSERT INTO mensagens (ticket_id, autor_id, tipo, conteudo, criado_em) VALUES
-(1,  NULL, 'sistema',    'IA: Serviços Informáticos, confiança 91%, prioridade média. Palavras determinantes: eduroam, credenciais.', NOW() - INTERVAL 6 DAY),
-(1,  NULL, 'ia',         'Com base no artigo «Como ligar à rede Wi-Fi eduroam»:\n\nSeleciona a rede eduroam e usa como utilizador o teu email institucional completo e a password do portal do aluno. Se continuar a falhar, esquece a rede no dispositivo e volta a ligar.', NOW() - INTERVAL 6 DAY),
+(1,  NULL, 'sistema',    'IA: Serviços Informáticos, confiança 91%, prioridade média. Palavras determinantes: rede, credenciais.', NOW() - INTERVAL 6 DAY),
+(1,  NULL, 'ia',         'Com base no artigo «Como ligar à rede Wi-Fi EE-Students»:\n\nSeleciona a rede EE-Students e usa como utilizador o teu email institucional completo e a password do portal do aluno. Se continuar a falhar, esquece a rede no dispositivo e volta a ligar.', NOW() - INTERVAL 6 DAY),
 (1,  NULL, 'sistema',    'Respondido automaticamente pela IA. Se a resposta não resolver o problema, escolha "Falar com um humano".', NOW() - INTERVAL 6 DAY),
 (2,  NULL, 'sistema',    'Atribuído a Marta Lopes pelo algoritmo de atribuição (CSP).', NOW() - INTERVAL 5 DAY),
 (2,  4,    'agente',     'Olá Ana, pode enviar o comprovativo do pagamento? Vou verificar com a tesouraria.', NOW() - INTERVAL 4 DAY),

@@ -14,7 +14,7 @@ INSERT INTO artigos (departamento_id, titulo, conteudo, palavras_chave)
 SELECT d.id, n.titulo, n.conteudo, n.palavras_chave
 FROM (
     SELECT 'IT' AS codigo, 'Alterar a password da conta institucional' AS titulo,
-        'Para mudar a password (que é a mesma do portal do aluno, do email e do Wi-Fi), entre no portal do aluno e abra Perfil > Segurança > Alterar password. A nova password tem de ter pelo menos 10 caracteres, com letras e números, e não pode repetir as últimas três. Depois de a mudar, atualize-a também no Wi-Fi eduroam e na aplicação de email do telemóvel, porque os dispositivos com a password antiga deixam de conseguir entrar.' AS conteudo,
+        'Para mudar a password (que é a mesma do portal do aluno, do email e do Wi-Fi), entre no portal do aluno e abra Perfil > Segurança > Alterar password. A nova password tem de ter pelo menos 10 caracteres, com letras e números, e não pode repetir as últimas três. Depois de a mudar, atualize-a também no Wi-Fi EE-Students e na aplicação de email do telemóvel, porque os dispositivos com a password antiga deixam de conseguir entrar.' AS conteudo,
         'alterar password, altero a password, como altero, alterar a palavra-passe, mudar palavra-passe, mudo a password, mudar a password do email, trocar password, nova password, palavra-passe do email, conta institucional' AS palavras_chave
     
     UNION ALL SELECT 'IT', 'Conta institucional bloqueada',
@@ -25,9 +25,9 @@ FROM (
         'Se trocou de telemóvel, entre no portal com o telemóvel antigo e, em Perfil > Segurança > Autenticação de dois fatores, registe o novo dispositivo antes de desinstalar a aplicação do antigo. Se perdeu o telemóvel ou já não tem acesso ao antigo, use um dos códigos de recuperação que guardou quando ativou o 2FA. Sem códigos de recuperação, abra um pedido: por segurança, a reposição do 2FA exige a verificação da sua identidade.',
         'dois fatores, 2fa, autenticação, código, telemóvel novo, perdi o telemóvel, authenticator, verificação'
     
-    UNION ALL SELECT 'IT', 'Configurar o Wi-Fi eduroam no iPhone e no Android',
-        'iPhone: escolha a rede eduroam, introduza o email institucional completo e a password do portal, e aceite o certificado quando aparecer. Android: escolha eduroam, método EAP PEAP, autenticação de fase 2 MSCHAPV2, certificado de CA "Utilizar certificados do sistema", domínio helpmind.pt, identidade = email institucional completo. Se já tinha a rede guardada com uma password antiga, esqueça a rede e volte a ligar.',
-        'wifi, wi-fi, eduroam, iphone, android, telemóvel, configurar, certificado, rede, não aceita a password'
+    UNION ALL SELECT 'IT', 'Configurar o Wi-Fi EE-Students no iPhone e no Android',
+        'iPhone: escolha a rede EE-Students, introduza o email institucional completo e a password do portal, e aceite o certificado quando aparecer. Android: escolha EE-Students, método EAP PEAP, autenticação de fase 2 MSCHAPV2, certificado de CA "Utilizar certificados do sistema", domínio helpmind.pt, identidade = email institucional completo. Se já tinha a rede guardada com uma password antiga, esqueça a rede e volte a ligar.',
+        'wifi, wi-fi, ee-students, iphone, android, telemóvel, configurar, certificado, rede, não aceita a password'
     
     UNION ALL SELECT 'IT', 'Email institucional no telemóvel (Outlook)',
         'Instale a aplicação Microsoft Outlook, escolha Adicionar conta e introduza o email institucional completo. Será redirecionado para a página de login da instituição, onde usa a password do portal e confirma o segundo fator. Outras aplicações de email também funcionam se suportarem contas Microsoft 365 (Exchange). Se a aplicação pedir a password repetidamente, remova a conta e adicione-a de novo.',
@@ -62,7 +62,7 @@ FROM (
         'drive, onedrive, ficheiros, guardar, nuvem, armazenamento, ficheiros desapareceram, reciclagem'
     
     UNION ALL SELECT 'IT', 'Empréstimo de portáteis na biblioteca',
-        'A biblioteca empresta portáteis por períodos de 4 horas, para uso dentro do campus. O empréstimo faz-se no balcão com o cartão de estudante. Os portáteis vêm com o software base instalado e ligam-se automaticamente ao eduroam. Se o portátil tiver algum problema, entregue-o no balcão e peça outro.',
+        'A biblioteca empresta portáteis por períodos de 4 horas, para uso dentro do campus. O empréstimo faz-se no balcão com o cartão de estudante. Os portáteis vêm com o software base instalado e ligam-se automaticamente à rede EE-Students. Se o portátil tiver algum problema, entregue-o no balcão e peça outro.',
         'portátil, empréstimo, biblioteca, computador emprestado, carregador'
     
     UNION ALL SELECT 'FIN', 'Segunda via da referência de pagamento',
