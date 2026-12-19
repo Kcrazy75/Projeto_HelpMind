@@ -8,15 +8,23 @@ Requisitos: Docker Desktop (com o Docker Compose) e Git.
    ```bash
    printf '\nJWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
    ```
-2. Arranca tudo (o primeiro build demora alguns minutos, porque treina o modelo de IA):
+2. Gera os certificados HTTPS (cria `certs/ca.crt`, `certs/servidor.crt` e `certs/servidor.key`):
+   ```bash
+   sh certs/gerar-certificados.sh
+   ```
+   Para o browser confiar no certificado, instala a autoridade de certificação do HelpMind no Windows (só uma vez) e reinicia o browser:
+   ```bash
+   certutil -user -addstore Root certs/ca.crt
+   ```
+3. Arranca tudo (o primeiro build demora alguns minutos, porque treina o modelo de IA):
    ```bash
    docker compose up --build -d
    docker compose ps
    ```
    Devem aparecer 10 serviços, com `db1` e `db2` a `(healthy)`.
-3. Abre `http://localhost` (load balancer 1) ou `http://localhost:8080` (load balancer 2).
+4. Abre `https://localhost` (load balancer 1) ou `https://localhost:8443` (load balancer 2). Os endereços em HTTP (`http://localhost` e `http://localhost:8080`) redirecionam para HTTPS.
 
-Para recriar a base de dados com os dados de demonstração (apaga os dados atuais): `docker compose down -v` e depois o passo 2.
+Para recriar a base de dados com os dados de demonstração (apaga os dados atuais): `docker compose down -v` e depois o passo 3.
 
 ### Contas de demonstração
 Todas usam a password `HelpMind2026!`. Os nomes e os pedidos são fictícios.
@@ -57,4 +65,5 @@ Todas usam a password `HelpMind2026!`. Os nomes e os pedidos são fictícios.
 | `backend/` | API em Python (FastAPI), 2 instâncias |
 | `ai-service/` | Triagem por ML, resposta pela base de conhecimento e atribuição por CSP, 2 instâncias (ver `ai-service/README.md`) |
 | `db/` | Esquema MySQL, dados de demonstração e replicação primária → réplica (ver `db/README.md`) |
-| `nginx.conf` | Load balancer: `/api/` para os backends, o resto para os frontends |
+| `nginx.conf` | Load balancer: `/api/` para os backends, o resto para os frontends; HTTPS (TLS 1.2/1.3) nas portas 443 e 8443, HTTP redireciona |
+| `certs/` | Script que gera a autoridade de certificação e o certificado HTTPS; as chaves privadas não vão para o GitHub |
