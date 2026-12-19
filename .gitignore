@@ -2,3 +2,8 @@
 __pycache__/
 *.pyc
 ai-service/modelo/
+# certificados HTTPS gerados por certs/gerar-certificados.sh (as chaves privadas nunca vão para o GitHub)
+certs/*.key
+certs/*.crt
+*.pem
+*.csr
