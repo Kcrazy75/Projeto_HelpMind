@@ -1,44 +1,44 @@
 ---
 title: Help Mind - Arquitetura e implantação (Docker Compose)
 ---
-flowchart LR
+flowchart TB
     U(["Browser<br/>estudantes, docentes,<br/>agentes, administradores"])
 
     subgraph HOST["Servidor Docker - rede interna do docker-compose"]
-        direction LR
-        subgraph LB["Load balancers (nginx)"]
-            direction TB
-            N1["nginx1<br/>porta 80"]
-            N2["nginx2<br/>porta 8080"]
+        direction TB
+        subgraph LB["Load balancers (nginx) - terminação HTTPS"]
+            direction LR
+            N1["nginx1<br/>HTTPS 443<br/>(HTTP 80 redireciona)"]
+            N2["nginx2<br/>HTTPS 8443<br/>(HTTP 8080 redireciona)"]
         end
         subgraph FE["Frontend (nginx + HTML/CSS/JS)"]
-            direction TB
+            direction LR
             F1["frontend1"]
             F2["frontend2"]
         end
         subgraph BE["Backend (Python FastAPI)"]
-            direction TB
+            direction LR
             B1["backend1"]
             B2["backend2"]
         end
         subgraph IA["Serviço de IA (FastAPI + scikit-learn)"]
-            direction TB
+            direction LR
             A1["ai1"]
             A2["ai2"]
         end
         subgraph BD["Base de dados (MySQL 8)"]
-            direction TB
+            direction LR
             DB1[("db1 - primária<br/>escritas")]
             DB2[("db2 - réplica<br/>leituras")]
         end
     end
 
-    U -->|"HTTP"| LB
+    U -->|"HTTPS (TLS 1.2/1.3)<br/>certificado HelpMind CA"| LB
     LB -->|"pedidos /"| FE
     LB -->|"pedidos /api/<br/>repartição + failover"| BE
     BE -->|"triagem e CSP<br/>failover + circuit breaker"| IA
-    BE -->|"escritas"| DB1
-    BE -->|"leituras"| DB2
+    BE -->|"escritas<br/>(transações)"| DB1
+    BE -->|"leituras<br/>(primária se a réplica falhar)"| DB2
     IA -.->|"artigos"| DB2
     DB1 ==>|"replicação GTID"| DB2
 
