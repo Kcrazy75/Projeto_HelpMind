@@ -130,6 +130,13 @@ p.estado-vazio { flex-direction: row; }
 .lateral-topo img { height: 31px; width: auto; }
 .lateral-corpo { flex: 1; display: flex; flex-direction: column; padding: 0 14px 14px; overflow-y: auto; }
 .lateral-corpo nav { display: flex; flex-direction: column; gap: 2px; }
+.lateral-item-texto { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.lateral-item-texto svg { flex: none; opacity: 0.85; }
+.lateral-item.active .lateral-item-texto svg { opacity: 1; }
+/* administração: bloco à parte, com fundo próprio */
+.lateral-admin { margin: var(--space-6) -6px 0; padding: 4px; border: 1px solid #3b3680; border-radius: var(--radius-lg); background: #15123a; }
+.lateral-admin .lateral-secao { display: flex; align-items: center; gap: 6px; margin: 6px 6px 6px; color: #a5b4fc; }
+.lateral-admin .lateral-item:hover { background: #2a2666; }
 .lateral-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: var(--radius-md);
   color: var(--on-night); text-decoration: none; font-size: 15px; }
 .lateral-item:hover { background: #2e2a6b; color: var(--on-night); }
@@ -350,27 +357,62 @@ p.estado-vazio { flex-direction: row; }
   .rodape-servicos { margin-left: 0; }
 }
 
-/* ---------- sistema (diagrama ao vivo) ---------- */
-.diagrama { display: grid; grid-template-columns: minmax(150px, 0.8fr) 28px minmax(170px, 1fr) 28px minmax(170px, 1fr) 28px minmax(170px, 1fr);
-  gap: var(--space-3); align-items: center; margin-bottom: var(--space-4); overflow-x: auto; }
-.camada { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.camada-titulo { margin: 0 0 4px; font: 600 12px/16px var(--font-sans); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-muted); }
-.seta { display: grid; place-items: center; color: var(--line-strong); }
-.peca { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface-1); display: flex; flex-direction: column; gap: 2px; }
-.peca-topo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
-.peca-etiqueta { height: 20px; font-size: 11px; margin-left: auto; }
+/* ---------- sistema (diagrama ao vivo, como o diagrama de arquitetura) ---------- */
+.arquitetura { --lb: #e6f1fb; --lb-borda: #185fa5; --lb-texto: #0c447c;
+  --fe: #f1f1f5; --fe-borda: #6b6b80; --fe-texto: #3d3d4f;
+  --be: #e1f5ee; --be-borda: #0f6e56; --be-texto: #085041;
+  --ia: #e8f9fd; --ia-borda: #0e7490; --ia-texto: #155e75;
+  --bd: #faeeda; --bd-borda: #854f0b; --bd-texto: #633806;
+  display: flex; flex-direction: column; gap: 0; margin-bottom: var(--space-4); padding: var(--space-6); background: var(--surface-0); }
+.arq-utilizador { display: flex; justify-content: center; }
+.arq-utilizador .peca { width: min(440px, 100%); }
+.arq-linha, .arq-ramos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.arq-col-1 { grid-column: 1; }
+.arq-col-2-3 { grid-column: 2 / 4; }
+.arq-ramos .ligacao-dupla { grid-column: 2 / 4; }
+
+.zona { border: 2px solid; border-radius: var(--radius-lg); background: var(--surface-1); padding: var(--space-3); min-width: 0; }
+.zona-cabecalho { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; margin-bottom: var(--space-2); }
+.zona-cabecalho h2 { margin: 0; font: 600 14px/20px var(--font-display); }
+.zona-cabecalho span { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.zona-pecas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-2); }
+.zona-bd .zona-pecas { grid-template-columns: 1fr; }
+.zona-lb { border-color: var(--lb-borda); } .zona-lb h2 { color: var(--lb-texto); } .zona-lb .peca { background: var(--lb); border-color: #b9d6f2; }
+.zona-fe { border-color: var(--fe-borda); } .zona-fe h2 { color: var(--fe-texto); } .zona-fe .peca { background: var(--fe); border-color: #d9d9e3; }
+.zona-be { border-color: var(--be-borda); } .zona-be h2 { color: var(--be-texto); } .zona-be .peca { background: var(--be); border-color: #a9dcc9; }
+.zona-ia { border-color: var(--ia-borda); } .zona-ia h2 { color: var(--ia-texto); } .zona-ia .peca { background: var(--ia); border-color: #a5e3ef; }
+.zona-bd { border-color: var(--bd-borda); } .zona-bd h2 { color: var(--bd-texto); } .zona-bd .peca { background: var(--bd); border-color: #eed3a6; }
+
+.ligacao { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; color: var(--ink-muted); }
+.ligacao-linha { position: absolute; top: 0; bottom: 6px; left: 50%; width: 2px; background: var(--line-strong); transform: translateX(-50%); }
+.ligacao-texto { position: relative; z-index: 1; padding: 2px 8px; background: var(--surface-0); font-size: 12px; line-height: 16px; text-align: center; }
+.ligacao-ponta { position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%); color: var(--line-strong); }
+
+.peca { position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface-1); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.peca-browser { background: var(--surface-1); }
+.peca-topo { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 14px; }
 .peca-papel { margin: 0; font-size: 12px; line-height: 18px; color: var(--ink-muted); }
-.peca-estado { margin: 0; font-size: 13px; line-height: 20px; font-weight: 500; }
-.peca-acoes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.peca-acoes .hm-btn-sm { height: 28px; padding: 0 8px; font-size: 12px; }
-.peca-servir { border: 2px solid var(--indigo); padding: 9px 11px; }
-.peca-aviso { background: var(--warning-soft); border-color: var(--warning-soft); }
-.peca-aviso .peca-estado { color: var(--warning-ink); }
-.peca-falha { background: var(--danger-soft); border-color: var(--danger-soft); }
-.peca-falha .peca-estado { color: var(--danger-ink); }
+.estado-pilula { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--surface-1);
+  border: 1px solid var(--line); font: 600 12px/20px var(--font-sans); color: var(--ink); white-space: nowrap; }
+.estado-aviso { background: var(--warning-soft); border-color: var(--warning-soft); color: var(--warning-ink); }
+.estado-falha { background: var(--danger-soft); border-color: var(--danger-soft); color: var(--danger-ink); }
 .ponto.aviso { background: var(--warning); }
-.replicacao { text-align: center; font-size: 12px; color: var(--ink-muted); margin: -2px 0; }
-@media (max-width: 1100px) {
-  .diagrama { grid-template-columns: 1fr; }
-  .seta { transform: rotate(90deg); height: 20px; }
+.peca-servir { box-shadow: 0 0 0 2px var(--indigo); }
+.peca-servir-texto { margin: 0; font: 600 12px/16px var(--font-sans); color: var(--indigo-ink); }
+.peca-em-baixo { background: repeating-linear-gradient(135deg, var(--surface-1), var(--surface-1) 6px, #f3f3f6 6px, #f3f3f6 12px) !important; border-style: dashed !important; border-color: var(--danger) !important; }
+.peca-acoes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.peca-acoes .hm-btn-sm { height: 28px; padding: 0 8px; font-size: 12px; }
+.peca-acoes .hm-btn-ghost, .peca-acoes .hm-btn-secondary { background: rgba(255, 255, 255, 0.7); }
+.peca-acoes .hm-btn-ghost:hover, .peca-acoes .hm-btn-secondary:hover { background: var(--surface-1); }
+.replicacao { text-align: center; font: 600 12px/16px var(--font-sans); color: var(--bd-texto); }
+
+.caminho { border: 2px dashed var(--indigo); border-radius: var(--radius-lg); background: var(--surface-1); padding: var(--space-3) var(--space-4); align-self: start; }
+.caminho h2 { margin: 0 0 var(--space-2); font: 600 14px/20px var(--font-display); color: var(--indigo-ink); }
+.caminho ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.caminho .mono { display: inline-block; min-width: 82px; color: var(--ink-muted); }
+
+@media (max-width: 1000px) {
+  .arq-linha, .arq-ramos { grid-template-columns: 1fr; }
+  .arq-col-1, .arq-col-2-3, .arq-ramos .ligacao-dupla { grid-column: auto; }
+  .arq-ramos > div:empty { display: none; }
 }

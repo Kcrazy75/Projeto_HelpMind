@@ -32,6 +32,7 @@ As alterações ao esquema feitas depois da criação da base de dados estão em
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/001-idempotencia.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/002-novo-frontend.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/003-artigos-iade.sql
+docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/004-substituir-artigos-demo.sql
 docker compose up -d --build
 ```
 

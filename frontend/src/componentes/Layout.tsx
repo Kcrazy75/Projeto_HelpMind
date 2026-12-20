@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, Menu, Plus, Search } from "lucide-react";
+import { Activity, BookOpen, ChartColumn, FileClock, Inbox, LogOut, Menu, MessageSquareText, Plus, Search, ShieldCheck, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { api } from "../api/cliente";
 import { ligarTempoReal } from "../api/tempoReal";
 import { useEu, useSessao } from "../sessao";
@@ -101,8 +101,10 @@ function LayoutEquipa({ children, paleta }: { children: ReactNode; paleta: Retur
   useEffect(() => setMenu(false), [local.pathname]);
   const revisao = useQuery({ queryKey: ["revisao"], queryFn: () => api<{ pendentes: unknown[] }>("/ia/revisao"), staleTime: 30_000 });
   const pendentes = revisao.data?.pendentes.length ?? 0;
-  const ligacao = (para: string, texto: string, extra?: ReactNode) => (
-    <NavLink to={para} className="lateral-item">{texto}{extra}</NavLink>
+  const ligacao = (para: string, texto: string, Icone: LucideIcon, extra?: ReactNode) => (
+    <NavLink to={para} className="lateral-item">
+      <span className="lateral-item-texto"><Icone size={18} aria-hidden="true" />{texto}</span>{extra}
+    </NavLink>
   );
   return (
     <div className="app-equipa">
@@ -118,21 +120,21 @@ function LayoutEquipa({ children, paleta }: { children: ReactNode; paleta: Retur
         </div>
         <div className="lateral-corpo">
           <BotaoProcurar abrir={paleta.abrir} escuro />
-          <nav aria-label="Equipa">
-            {ligacao("/fila", "Fila de pedidos")}
-            {ligacao("/revisao", "Revisão da IA", pendentes > 0 ? <span className="contagem-ia">{pendentes}</span> : null)}
-            {ligacao("/conhecimento", "Base de conhecimento")}
-            {ligacao("/respostas", "Respostas-modelo")}
-            {eu.papel === "admin" && (
-              <>
-                <p className="lateral-secao">Administração</p>
-                {ligacao("/painel", "Painel")}
-                {ligacao("/sistema", "Sistema")}
-                {ligacao("/admin", "Utilizadores e categorias")}
-                {ligacao("/auditoria", "Auditoria")}
-              </>
-            )}
+          <nav aria-label="Equipa" className="lateral-nav">
+            {ligacao("/fila", "Fila de pedidos", Inbox)}
+            {ligacao("/revisao", "Revisão da IA", Sparkles, pendentes > 0 ? <span className="contagem-ia">{pendentes}</span> : null)}
+            {ligacao("/conhecimento", "Base de conhecimento", BookOpen)}
+            {ligacao("/respostas", "Respostas-modelo", MessageSquareText)}
           </nav>
+          {eu.papel === "admin" && (
+            <nav aria-labelledby="titulo-administracao" className="lateral-nav lateral-admin">
+              <p className="lateral-secao" id="titulo-administracao"><ShieldCheck size={14} aria-hidden="true" />Administração</p>
+              {ligacao("/painel", "Painel", ChartColumn)}
+              {ligacao("/sistema", "Sistema", Activity)}
+              {ligacao("/admin", "Utilizadores e categorias", Users)}
+              {ligacao("/auditoria", "Auditoria", FileClock)}
+            </nav>
+          )}
           <div className="lateral-fundo"><Conta escuro /></div>
         </div>
       </aside>

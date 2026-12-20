@@ -1,7 +1,7 @@
 /* Sistema: diagrama da arquitetura ao vivo e controlo dos containers (só administradores). */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Pause, Play, Power, RotateCcw } from "lucide-react";
+import { ArrowDown, Pause, Play, Power, RotateCcw } from "lucide-react";
 import { api, ouvirNoBackend } from "../api/cliente";
 import { estadoTempoReal } from "../componentes/Layout";
 import { useAvisar } from "../componentes/Avisos";
@@ -19,7 +19,8 @@ interface EstadoSistema {
 }
 type Acao = "ligar" | "desligar" | "pausar" | "retomar";
 
-const FRONTEND_ID = document.querySelector('meta[name="hm-frontend"]')?.getAttribute("content") || "?";
+const META_FRONTEND = document.querySelector('meta[name="hm-frontend"]')?.getAttribute("content") || "";
+const FRONTEND_ID = /^\d+$/.test(META_FRONTEND) ? META_FRONTEND : "?";   // "?" se o nginx não substituiu o número
 const NGINX_ATUAL = window.location.port === "8443" ? "nginx2" : "nginx1";
 
 const PECAS: Record<string, { nome: string; papel: string; par: string; semPar: string }> = {
@@ -92,26 +93,27 @@ export function Sistema() {
   function Peca({ servico }: { servico: string }) {
     const p = PECAS[servico];
     const c = containers.get(servico);
-    const estadoC: EstadoContainer = c?.estado ?? (estado.data?.controlador === "ok" ? "inexistente" : "running");
+    const semControlador = estado.data?.controlador !== "ok";
+    const estadoC: EstadoContainer = c?.estado ?? (semControlador ? "running" : "inexistente");
     const ok = funcional(servico);
-    const tom = !c && estado.data?.controlador !== "ok"
-      ? (ok === false ? "falha" : ok === true ? "ok" : "neutro")
+    // Estado: verde a funcionar, amarelo em pausa ou sem resposta, vermelho desligado.
+    const tom = semControlador && !c
+      ? (ok === false ? "falha" : "ok")
       : estadoC === "running" ? (ok === false || c?.saude === "unhealthy" ? "aviso" : "ok") : estadoC === "paused" ? "aviso" : "falha";
+    const texto = semControlador && !c
+      ? (ok === null ? "Sem informação" : ok ? "A responder" : "Sem resposta")
+      : ROTULO[estadoC] + (ok === false && estadoC === "running" ? " · sem resposta" : "");
     const servir = aServir.has(servico) && estadoC === "running";
-    const controlo = estado.data?.controlador === "ok" && c;
+    const controlo = !semControlador && c;
     return (
-      <article className={`peca peca-${tom}${servir ? " peca-servir" : ""}`} aria-label={`${p.nome}: ${ROTULO[estadoC]}`}>
+      <article className={`peca${tom === "falha" ? " peca-em-baixo" : ""}${servir ? " peca-servir" : ""}`}
+               aria-label={`${p.nome}: ${texto}${servir ? ", a servir este ecrã" : ""}`}>
         <div className="peca-topo">
-          <span className={`ponto ${tom === "ok" ? "ok" : tom === "falha" ? "falha" : "aviso"}`} aria-hidden="true" />
           <strong>{p.nome}</strong>
-          {servir && <span className="hm-badge hm-badge-ai peca-etiqueta">a servir-te</span>}
+          <span className={`estado-pilula estado-${tom}`}><span className={`ponto ${tom === "ok" ? "ok" : tom === "falha" ? "falha" : "aviso"}`} aria-hidden="true" />{texto}</span>
         </div>
         <p className="peca-papel">{p.papel} · <span className="mono">{servico}</span></p>
-        <p className="peca-estado">
-          {c || estado.data?.controlador === "ok" ? ROTULO[estadoC] : ok === null ? "—" : ok ? "A responder" : "Sem resposta"}
-          {ok === false && estadoC === "running" && c ? " · sem resposta" : ""}
-          {c?.saude && c.saude !== "healthy" ? ` · ${c.saude}` : ""}
-        </p>
+        {servir && <p className="peca-servir-texto">● a servir este ecrã</p>}
         {controlo && (
           <div className="peca-acoes">
             {estadoC === "running" && <>
@@ -127,7 +129,15 @@ export function Sistema() {
     );
   }
 
-  const seta = <div className="seta" aria-hidden="true"><ArrowRight size={20} /></div>;
+  const Zona = ({ camada, titulo, subtitulo, children, className = "" }: { camada: string; titulo: string; subtitulo: string; children: ReactNode; className?: string }) => (
+    <section className={`zona zona-${camada} ${className}`} aria-label={titulo}>
+      <header className="zona-cabecalho"><h2>{titulo}</h2><span>{subtitulo}</span></header>
+      <div className="zona-pecas">{children}</div>
+    </section>
+  );
+  const Ligacao = ({ texto, className = "" }: { texto: string; className?: string }) => (
+    <div className={`ligacao ${className}`} aria-hidden="true"><span className="ligacao-linha" /><span className="ligacao-texto">{texto}</span><ArrowDown size={16} className="ligacao-ponta" /></div>
+  );
 
   return (
     <div className="pagina pagina-larga">
@@ -137,45 +147,56 @@ export function Sistema() {
           {estado.data!.controlador !== "ok" && (
             <div className="alerta" role="status"><strong>Controlador dos containers indisponível.</strong> O diagrama mostra só o que a API consegue verificar, e os botões de ligar e desligar estão escondidos.</div>
           )}
-          <section className="hm-card diagrama" aria-label="Diagrama da arquitetura">
-            <div className="camada">
-              <h2 className="camada-titulo">Utilizador</h2>
-              <article className="peca peca-ok peca-servir">
-                <div className="peca-topo"><span className="ponto ok" aria-hidden="true" /><strong>Este browser</strong></div>
-                <p className="peca-papel">HTTPS · {window.location.host}</p>
-                <p className="peca-estado">Tempo real {estadoTempoReal.ligado ? "ligado" : "a ligar…"}</p>
+          <section className="hm-card arquitetura" aria-label="Diagrama da arquitetura, de cima para baixo">
+            <div className="arq-utilizador">
+              <article className="peca peca-browser peca-servir">
+                <div className="peca-topo"><strong>Este browser</strong>
+                  <span className="estado-pilula estado-ok"><span className="ponto ok" aria-hidden="true" />Tempo real {estadoTempoReal.ligado ? "ligado" : "a ligar"}</span></div>
+                <p className="peca-papel">Estudantes, docentes, agentes e administradores · <span className="mono">{window.location.host}</span></p>
               </article>
             </div>
-            {seta}
-            <div className="camada">
-              <h2 className="camada-titulo">Load balancers</h2>
+            <Ligacao texto="HTTPS (TLS 1.2/1.3) · certificado HelpMind CA" className="ligacao-centro" />
+            <Zona camada="lb" titulo="Load balancers" subtitulo="nginx · terminação HTTPS">
               <Peca servico="nginx1" /><Peca servico="nginx2" />
+            </Zona>
+            <div className="arq-ramos">
+              <Ligacao texto="pedidos /" />
+              <Ligacao texto="pedidos /api/ · repartição e failover" className="ligacao-dupla" />
             </div>
-            {seta}
-            <div className="camada">
-              <h2 className="camada-titulo">Site e API</h2>
-              <Peca servico="frontend1" /><Peca servico="frontend2" />
-              <Peca servico="backend1" /><Peca servico="backend2" />
+            <div className="arq-linha">
+              <Zona camada="fe" titulo="Frontend" subtitulo="React · nginx" className="arq-col-1">
+                <Peca servico="frontend1" /><Peca servico="frontend2" />
+              </Zona>
+              <Zona camada="be" titulo="Backend" subtitulo="Python FastAPI" className="arq-col-2-3">
+                <Peca servico="backend1" /><Peca servico="backend2" />
+              </Zona>
             </div>
-            {seta}
-            <div className="camada">
-              <h2 className="camada-titulo">IA e dados</h2>
-              <Peca servico="ai1" /><Peca servico="ai2" />
-              <Peca servico="db1" />
-              <div className="replicacao" aria-hidden="true">↓ replicação</div>
-              <Peca servico="db2" />
+            <div className="arq-ramos">
+              <div />
+              <Ligacao texto="triagem e CSP · failover" />
+              <Ligacao texto="escritas na primária · leituras na réplica" />
+            </div>
+            <div className="arq-linha">
+              <section className="caminho arq-col-1" aria-label="O teu caminho">
+                <h2>O teu caminho agora</h2>
+                <ol>
+                  <li><span className="mono">{NGINX_ATUAL}</span> {PECAS[NGINX_ATUAL].nome}</li>
+                  <li><span className="mono">frontend{FRONTEND_ID}</span> Site {FRONTEND_ID}</li>
+                  <li><span className="mono">{backendAtual}</span> {backendAtual.replace("backend", "API ")}</li>
+                </ol>
+              </section>
+              <Zona camada="ia" titulo="Serviço de IA" subtitulo="FastAPI · scikit-learn">
+                <Peca servico="ai1" /><Peca servico="ai2" />
+              </Zona>
+              <Zona camada="bd" titulo="Base de dados" subtitulo="MySQL 8 · replicação GTID">
+                <Peca servico="db1" />
+                <div className="replicacao" aria-hidden="true">⇓ replicação</div>
+                <Peca servico="db2" />
+              </Zona>
             </div>
           </section>
 
           <div className="duas-iguais">
-            <section className="hm-card">
-              <h2 className="h3">Quem está a tratar deste ecrã</h2>
-              <dl className="detalhes">
-                <dt>Load balancer</dt><dd>{PECAS[NGINX_ATUAL].nome} <span className="mono suave">({NGINX_ATUAL})</span></dd>
-                <dt>Site</dt><dd>Site {FRONTEND_ID} <span className="mono suave">(frontend{FRONTEND_ID})</span></dd>
-                <dt>Última resposta da API</dt><dd>{backendAtual.replace("backend", "API ")} <span className="mono suave">({backendAtual})</span></dd>
-              </dl>
-            </section>
             <section className="hm-card">
               <h2 className="h3">Repartição da carga</h2>
               <p className="suave pequeno">Últimos {historico.length} pedidos desta página à API, por instância (o nginx alterna entre as duas).</p>

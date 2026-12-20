@@ -289,6 +289,21 @@ Para problemas informáticos, contacte a equipa de suporte em O Meu Curso > Pedi
 ]
 
 
+# Artigos de demonstração (02-dados.sql e 03-artigos.sql) sobre os mesmos temas que os do IADE.
+# São retirados para a IA responder sempre com a informação real do portal.
+SUBSTITUIDOS = [
+    "Recuperar a password da conta institucional", "Alterar a password da conta institucional",
+    "Configurar a VPN para aceder a recursos internos", "Guardar ficheiros na drive institucional (OneDrive)",
+    "Pagamento de propinas", "Prazos e prestações das propinas", "Formas de pagamento e transferência bancária",
+    "Pagamentos em atraso: juros e consequências", "Pagamento feito mas não registado na Conta Corrente",
+    "Bolsas de estudo e apoios sociais", "Pedir uma certidão de matrícula", "Certificado de habilitações e diploma",
+    "Creditação de unidades curriculares", "Estatuto de trabalhador-estudante",
+    "Estatutos especiais: atleta, dirigente associativo e outros", "Inscrição nas unidades curriculares",
+    "Unidades curriculares optativas", "Anular a inscrição numa unidade curricular", "Mudança de turma ou de horário",
+    "Mudança de curso e reingresso", "Dissertação e projeto final: entrega e defesa",
+]
+
+
 def sql_texto(s):
     return "'" + s.replace("\\", "\\\\").replace("'", "''") + "'"
 
@@ -299,6 +314,11 @@ for codigo, titulo, conteudo, chaves in A:
     linhas.append(f"((SELECT id FROM departamentos WHERE codigo = '{codigo}'), {sql_texto(titulo)}, {sql_texto(corpo)}, {sql_texto(chaves)})")
 inserts = ("INSERT INTO artigos (departamento_id, titulo, conteudo, palavras_chave) VALUES\n"
            + ",\n".join(linhas) + ";\n")
+
+apagar = ("-- Retira os artigos de demonstração sobre os mesmos temas ({} artigos).\n"
+          "DELETE FROM artigos WHERE titulo IN (\n    " + ",\n    ".join(sql_texto(t) for t in SUBSTITUIDOS) + "\n);\n\n"
+          ).format(len(SUBSTITUIDOS))
+inserts = apagar + inserts
 
 cabecalho = """-- Artigos da base de conhecimento a partir das FAQs do Portal do Estudante IADE (dezembro de 2026).
 -- Texto próprio, com os factos das FAQs (prazos, valores e caminhos no portal). {} artigos.
