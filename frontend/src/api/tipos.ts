@@ -10,6 +10,16 @@ export interface Utilizador {
   departamento_id: number | null;
 }
 
+export type TipoAviso = "resposta" | "estado" | "atribuido";
+
+export interface Conta extends Utilizador {
+  telefone: string | null;
+  morada: string | null;
+  avisos_desligados: TipoAviso[];
+  tem_foto: boolean;
+  criado_em: string;
+}
+
 export interface Mensagem {
   id: number;
   tipo: "utilizador" | "agente" | "ia" | "sistema" | "nota";

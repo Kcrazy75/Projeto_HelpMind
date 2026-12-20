@@ -66,10 +66,10 @@ export function PaginaPedido() {
 
       <div className="duas-colunas">
         <section aria-label="Conversa" className="coluna-principal pilha">
-          <MensagemCartao autor={t.autor_nome} quando={t.criado_em} texto={t.descricao} />
+          <MensagemCartao autor={t.autor_nome} autorId={t.utilizador_id} quando={t.criado_em} texto={t.descricao} />
           {conversa.map((m) => m.tipo === "ia"
             ? <RespostaIA key={m.id} m={m} t={t} podeAvaliar={dono && m.id === ultimaIa?.id} onAtualizar={atualizar} fazer={fazer} />
-            : <MensagemCartao key={m.id} autor={m.autor_nome} quando={m.criado_em} texto={m.conteudo}
+            : <MensagemCartao key={m.id} autor={m.autor_nome} autorId={m.autor_id} quando={m.criado_em} texto={m.conteudo}
                               nota={m.tipo === "nota"} equipa={m.tipo === "agente"} />)}
 
           {dono && <BotoesRequerente t={t} fazer={fazer} ocupado={acao.isPending} temIa={!!ultimaIa} />}
@@ -98,11 +98,11 @@ export function PaginaPedido() {
   );
 }
 
-function MensagemCartao({ autor, quando: q, texto, nota, equipa }: { autor: string | null; quando: string; texto: string; nota?: boolean; equipa?: boolean }) {
+function MensagemCartao({ autor, autorId, quando: q, texto, nota, equipa }: { autor: string | null; autorId?: number | null; quando: string; texto: string; nota?: boolean; equipa?: boolean }) {
   return (
     <article className={`hm-card mensagem${nota ? " mensagem-nota" : ""}`}>
       <div className="mensagem-topo">
-        <Avatar nome={autor} escuro={equipa} />
+        <Avatar nome={autor} escuro={equipa} uid={autorId} />
         <strong>{autor || "—"}</strong>
         <span className="suave">{nota ? "Nota interna · visível só para a equipa · " : ""}{quando(q)}</span>
       </div>

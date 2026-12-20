@@ -53,8 +53,10 @@ function Conta({ escuro = false }: { escuro?: boolean }) {
   const { sair } = useSessao();
   return (
     <div className="conta">
-      <Avatar nome={eu.nome} escuro={escuro} />
-      <span className="conta-nome"><strong>{eu.nome}</strong><small>{PAPEIS[eu.papel]}</small></span>
+      <Link to="/conta" className="conta-ligacao" title="A minha conta" aria-label={`A minha conta: ${eu.nome}`}>
+        <Avatar nome={eu.nome} escuro={escuro} uid={eu.id} />
+        <span className="conta-nome"><strong>{eu.nome}</strong><small>{PAPEIS[eu.papel]}</small></span>
+      </Link>
       <button className={`botao-icone${escuro ? " sobre-escuro" : ""}`} onClick={sair} aria-label="Sair" title="Sair">
         <LogOut size={18} aria-hidden="true" />
       </button>

@@ -11,6 +11,7 @@ Papéis:
 """
 
 import asyncio
+import base64
 import csv
 import hashlib
 import hmac
@@ -144,6 +145,26 @@ class AlteraArtigo(BaseModel):
 
 class Feedback(BaseModel):
     resolveu: bool
+
+
+TipoAviso = Literal["resposta", "estado", "atribuido"]
+
+
+class AlteraConta(BaseModel):
+    """Só os campos enviados são alterados. O email não se altera aqui (é a identidade de login)."""
+    nome: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    telefone: Optional[str] = Field(default=None, max_length=30)
+    morada: Optional[str] = Field(default=None, max_length=255)
+    avisos_desligados: Optional[List[TipoAviso]] = None
+
+
+class MudaPassword(BaseModel):
+    atual: str = Field(max_length=128)
+    nova: str = Field(min_length=8, max_length=128)
+
+
+class NovaFoto(BaseModel):
+    imagem: str = Field(max_length=1_500_000)      # data URL (base64) já reduzida no browser
 
 
 class Revisao(BaseModel):
@@ -280,8 +301,11 @@ def _msg(conn, tid, tipo, conteudo, autor_id=None):
 def _notificar(conn, utilizador_id, tid, tipo, texto):
     """Aviso para o sino e para o tempo real (GET /eventos)."""
     if utilizador_id:
+        # Não cria o aviso se o utilizador o desligou na página da conta.
         executar(conn, "INSERT INTO notificacoes (utilizador_id, ticket_id, tipo, texto) "
-                       "VALUES (:u, :t, :tipo, :x)", u=utilizador_id, t=tid, tipo=tipo, x=texto[:255])
+                       "SELECT :u, :t, :tipo, :x FROM utilizadores "
+                       "WHERE id = :u AND FIND_IN_SET(:tipo, avisos_desligados) = 0",
+                 u=utilizador_id, t=tid, tipo=tipo, x=texto[:255])
 
 
 def _nome(conn, sql, id_):
@@ -445,6 +469,142 @@ def login(dados: Login, request: Request):
     info = {k: u[k] for k in ("id", "nome", "email", "papel")}
     info["departamento_id"] = _dep_agente(u["id"]) if u["papel"] == "agente" else None
     return {"token": criar_token(info), "utilizador": info}
+
+
+# ================================================================ a minha conta
+TELEFONE = re.compile(r"^\+?[0-9][0-9 ()-]{7,24}$")
+FOTO_LADO = 256
+FOTO_MAX_PIXEIS = 25_000_000            # recusa imagens gigantes (bomba de descompressão)
+
+
+def _limpo(valor):
+    valor = (valor or "").strip()
+    return valor or None
+
+
+def _conta(uid):
+    c = db.ler_um("""SELECT u.id, u.nome, u.email, u.papel, u.telefone, u.morada, u.avisos_desligados,
+                            u.criado_em, (f.utilizador_id IS NOT NULL) AS tem_foto
+                     FROM utilizadores u LEFT JOIN fotos_perfil f ON f.utilizador_id = u.id
+                     WHERE u.id = :id""", id=uid)
+    if c is None:
+        raise HTTPException(404, "Conta não encontrada.")
+    c["tem_foto"] = bool(c["tem_foto"])
+    c["avisos_desligados"] = [x for x in (c["avisos_desligados"] or "").split(",") if x]
+    c["departamento_id"] = _dep_agente(uid) if c["papel"] == "agente" else None
+    return c
+
+
+@app.get("/conta")
+def ver_conta(u=Depends(utilizador_atual)):
+    return _conta(u["id"])
+
+
+@app.patch("/conta")
+def alterar_conta(dados: AlteraConta, request: Request, u=Depends(utilizador_atual)):
+    campos, mudou = {}, []
+    if dados.nome is not None:
+        nome = " ".join(dados.nome.split())
+        if len(nome) < 2:
+            raise HTTPException(422, "O nome tem de ter pelo menos 2 caracteres.")
+        campos["nome"] = nome
+    if dados.telefone is not None:
+        tel = _limpo(dados.telefone)
+        if tel and not TELEFONE.match(tel):
+            raise HTTPException(422, "Telefone inválido. Use só algarismos, espaços e o indicativo (ex.: +351 912 345 678).")
+        campos["telefone"] = tel
+    if dados.morada is not None:
+        campos["morada"] = _limpo(dados.morada)
+    if dados.avisos_desligados is not None:
+        campos["avisos_desligados"] = ",".join(sorted(set(dados.avisos_desligados)))
+    if not campos:
+        raise HTTPException(422, "Nada para alterar.")
+    with db.transacao() as conn:
+        executar(conn, "UPDATE utilizadores SET " + ", ".join(f"{k} = :{k}" for k in campos) + " WHERE id = :id",
+                 id=u["id"], **campos)
+        mudou = [k for k in campos]
+        auditar(request, u["id"], "conta_alterada", ", ".join(mudou), conn)
+    with db.transacao() as conn:          # lê da primária: a réplica pode ainda não ter a alteração
+        c = dict(executar(conn, "SELECT id, nome, email, papel FROM utilizadores WHERE id = :id",
+                          id=u["id"]).mappings().first())
+    c["departamento_id"] = _dep_agente(u["id"]) if c["papel"] == "agente" else None
+    # O nome vai no token: devolve um token novo para as ações seguintes usarem o nome atual.
+    return {"utilizador": c, "token": criar_token(c)}
+
+
+@app.post("/conta/password", status_code=204)
+def mudar_password(dados: MudaPassword, request: Request, u=Depends(utilizador_atual)):
+    with db.transacao() as conn:
+        r = executar(conn, "SELECT password_hash FROM utilizadores WHERE id = :id", id=u["id"]).first()
+        if r is None or not verificar_password(dados.atual, r[0]):
+            auditar(request, u["id"], "password_falhada", "", conn)
+            raise HTTPException(400, "A password atual não está correta.")
+        if dados.nova == dados.atual:
+            raise HTTPException(422, "A nova password tem de ser diferente da atual.")
+        executar(conn, "UPDATE utilizadores SET password_hash = :h WHERE id = :id",
+                 h=hash_password(dados.nova), id=u["id"])
+        auditar(request, u["id"], "password_alterada", "", conn)
+    return Response(status_code=204)
+
+
+def _preparar_foto(data_url):
+    """Valida a imagem, corta ao centro em quadrado e grava 256×256 em WebP (sem metadados)."""
+    from PIL import Image, UnidentifiedImageError
+    m = re.match(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$", data_url)
+    if not m:
+        raise HTTPException(422, "Formato não suportado. Use PNG, JPEG ou WebP.")
+    try:
+        bruto = base64.b64decode(m.group(2), validate=False)
+    except ValueError:
+        raise HTTPException(422, "Imagem inválida.")
+    Image.MAX_IMAGE_PIXELS = FOTO_MAX_PIXEIS
+    try:
+        img = Image.open(io.BytesIO(bruto))
+        if img.format not in ("PNG", "JPEG", "WEBP"):
+            raise HTTPException(422, "Formato não suportado. Use PNG, JPEG ou WebP.")
+        img.load()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise HTTPException(422, "Imagem inválida ou danificada.")
+    img = img.convert("RGB")
+    lado = min(img.size)
+    x, y = (img.width - lado) // 2, (img.height - lado) // 2
+    img = img.crop((x, y, x + lado, y + lado)).resize((FOTO_LADO, FOTO_LADO), Image.LANCZOS)
+    saida = io.BytesIO()
+    img.save(saida, "WEBP", quality=85)
+    return saida.getvalue()
+
+
+@app.put("/conta/foto", status_code=204)
+def gravar_foto(dados: NovaFoto, request: Request, u=Depends(utilizador_atual)):
+    imagem = _preparar_foto(dados.imagem)
+    with db.transacao() as conn:
+        executar(conn, "INSERT INTO fotos_perfil (utilizador_id, imagem) VALUES (:id, :i) "
+                       "ON DUPLICATE KEY UPDATE imagem = VALUES(imagem), atualizado_em = CURRENT_TIMESTAMP",
+                 id=u["id"], i=imagem)
+        auditar(request, u["id"], "foto_alterada", "", conn)
+    return Response(status_code=204)
+
+
+@app.delete("/conta/foto", status_code=204)
+def apagar_foto(request: Request, u=Depends(utilizador_atual)):
+    with db.transacao() as conn:
+        executar(conn, "DELETE FROM fotos_perfil WHERE utilizador_id = :id", id=u["id"])
+        auditar(request, u["id"], "foto_removida", "", conn)
+    return Response(status_code=204)
+
+
+@app.get("/utilizadores/{uid}/foto")
+def ver_foto(uid: int, u=Depends(utilizador_atual)):
+    """A equipa vê todas as fotos; estudantes e docentes veem a sua e as da equipa."""
+    if u["id"] != uid and u["papel"] not in EQUIPA:
+        dono = db.ler_um("SELECT papel FROM utilizadores WHERE id = :id", id=uid)
+        if dono is None or dono["papel"] not in EQUIPA:
+            raise HTTPException(403, "Não tem permissão para ver esta foto.")
+    f = db.ler_um("SELECT imagem FROM fotos_perfil WHERE utilizador_id = :id", id=uid)
+    if f is None:
+        return Response(status_code=204)
+    return Response(content=bytes(f["imagem"]), media_type="image/webp",
+                    headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"})
 
 
 # ================================================================ categorias

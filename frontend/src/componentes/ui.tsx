@@ -1,5 +1,7 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2 } from "lucide-react";
+import { obterImagem } from "../api/cliente";
 import type { Estado, Prioridade } from "../api/tipos";
 import { ESTADOS, PRIORIDADES, iniciais, percentagem } from "../util";
 
@@ -51,8 +53,23 @@ export function Confianca({ valor }: { valor: string | number | null }) {
   );
 }
 
-export function Avatar({ nome, escuro = false }: { nome: string | null | undefined; escuro?: boolean }) {
-  return <span className={`avatar${escuro ? " avatar-escuro" : ""}`} aria-hidden="true">{iniciais(nome)}</span>;
+/** Foto de perfil de um utilizador (URL local), partilhada por todos os avatares da página. */
+export function useFoto(uid: number | null | undefined) {
+  return useQuery({
+    queryKey: ["foto", uid],
+    queryFn: () => obterImagem(`/utilizadores/${uid}/foto`),
+    enabled: !!uid,
+    staleTime: 5 * 60_000,
+    retry: false,
+  }).data ?? null;
+}
+
+/** Avatar: a foto de perfil, se houver, ou as iniciais. */
+export function Avatar({ nome, escuro = false, uid, tamanho }: { nome: string | null | undefined; escuro?: boolean; uid?: number | null; tamanho?: number }) {
+  const foto = useFoto(uid);
+  const estilo = tamanho ? { width: tamanho, height: tamanho, fontSize: Math.round(tamanho * 0.36) } : undefined;
+  if (foto) return <img className="avatar avatar-foto" src={foto} alt="" style={estilo} />;
+  return <span className={`avatar${escuro ? " avatar-escuro" : ""}`} aria-hidden="true" style={estilo}>{iniciais(nome)}</span>;
 }
 
 interface BotaoProps extends ButtonHTMLAttributes<HTMLButtonElement> {

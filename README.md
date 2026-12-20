@@ -33,6 +33,7 @@ docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAM
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/002-novo-frontend.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/003-artigos-iade.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/004-substituir-artigos-demo.sql
+docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/005-conta.sql
 docker compose up -d --build
 ```
 
@@ -65,7 +66,7 @@ Todas usam a password `HelpMind2026!`. Os nomes e os pedidos são fictícios.
 - Ver só os seus pedidos, com pesquisa e filtro por estado, e um aviso quando a equipa precisa de uma resposta.
 - Consultar o estado e o histórico completo de cada pedido, trocar mensagens e acrescentar informação.
 - Aceitar a resposta da IA ou pedir um humano; confirmar ou reabrir um pedido resolvido; cancelar um pedido.
-- Base de conhecimento com 56 artigos de demonstração e 32 artigos escritos a partir das FAQs do Portal do Estudante IADE (`db/gerar_artigos_iade.py`): a IA responde sozinha às dúvidas frequentes. Pedidos de prioridade alta vão sempre para uma pessoa, com o artigo como sugestão.
+- Base de conhecimento com 35 artigos de demonstração e 32 artigos escritos a partir das FAQs do Portal do Estudante IADE (`db/gerar_artigos_iade.py`): a IA responde sozinha às dúvidas frequentes. Pedidos de prioridade alta vão sempre para uma pessoa, com o artigo como sugestão.
 - Sugestões de artigos enquanto escreve o pedido, e "Isto resolveu o problema?" depois de cada resposta da IA (entra nas métricas do painel).
 - Tempo real: o pedido atualiza-se sozinho e aparecem notificações (sino e avisos) quando há respostas ou mudanças de estado.
 
@@ -84,6 +85,9 @@ Todas usam a password `HelpMind2026!`. Os nomes e os pedidos são fictícios.
 - Gestão de agentes (categoria, carga máxima, horário, disponibilidade) e de categorias (criar, renomear, ativar ou desativar).
 - Registo de auditoria de todas as operações, com pesquisa, filtro por ação e exportação para CSV.
 - Sistema: diagrama da arquitetura ao vivo (load balancers, sites, APIs, IA e bases de dados), com a instância que está a servir o ecrã e a repartição da carga, e botões para ligar, desligar, pausar e retomar cada container.
+
+**Todos os utilizadores**
+- A minha conta: foto de perfil (cortada e gravada a 256×256 na base de dados), nome, telefone e morada, escolha dos avisos que recebe e mudança de password. O email institucional é só de leitura. A foto aparece no menu e nas mensagens dos pedidos.
 
 ## Estrutura
 
