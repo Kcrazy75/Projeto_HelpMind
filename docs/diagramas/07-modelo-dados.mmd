@@ -10,11 +10,13 @@ erDiagram
     AGENTES ||--o{ TICKETS : "atende"
     TICKETS ||--o{ MENSAGENS : "tem"
     UTILIZADORES ||--o{ MENSAGENS : "escreve"
+    UTILIZADORES ||--o{ ARTIGOS : "cria"
 
     DEPARTAMENTOS {
         int id PK
         string codigo
         string nome
+        string descricao
         bool ativo
     }
     UTILIZADORES {
@@ -24,6 +26,7 @@ erDiagram
         string password_hash
         enum papel
         bool ativo
+        datetime criado_em
     }
     AGENTES {
         int utilizador_id PK
@@ -44,6 +47,9 @@ erDiagram
         int agente_id FK
         enum origem_triagem
         decimal confianca_ia
+        datetime criado_em
+        datetime atualizado_em
+        datetime fechado_em
     }
     MENSAGENS {
         int id PK
@@ -51,6 +57,7 @@ erDiagram
         int autor_id FK
         enum tipo
         text conteudo
+        datetime criado_em
     }
     ARTIGOS {
         int id PK
@@ -58,6 +65,9 @@ erDiagram
         string titulo
         text conteudo
         string palavras_chave
+        int criado_por FK
+        datetime criado_em
+        datetime atualizado_em
     }
     AUDITORIA {
         bigint id PK
@@ -66,4 +76,5 @@ erDiagram
         string detalhe
         string ip
         string no_backend
+        datetime criado_em
     }

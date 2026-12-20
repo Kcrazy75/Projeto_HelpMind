@@ -28,7 +28,7 @@ flowchart TB
 
     MYSQL[("MySQL<br/>db1 primária + db2 réplica")]
 
-    APP -->|"HTTP JSON + token JWT"| MAIN
+    APP -->|"HTTPS (via nginx)<br/>JSON + token JWT"| MAIN
     MAIN --> SEG
     MAIN --> DBPY
     MAIN --> IAPY
