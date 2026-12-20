@@ -60,6 +60,8 @@ CREATE TABLE tickets (
     criado_em        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     atualizado_em    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     fechado_em       DATETIME     NULL,
+    chave_idempotencia VARCHAR(64) NULL,                        -- gerada pelo browser; evita pedidos duplicados
+    CONSTRAINT uq_ticket_idempotencia UNIQUE (utilizador_id, chave_idempotencia),
     CONSTRAINT fk_ticket_utilizador  FOREIGN KEY (utilizador_id)   REFERENCES utilizadores(id),
     CONSTRAINT fk_ticket_departamento FOREIGN KEY (departamento_id) REFERENCES departamentos(id),
     CONSTRAINT fk_ticket_agente      FOREIGN KEY (agente_id)       REFERENCES agentes(utilizador_id),

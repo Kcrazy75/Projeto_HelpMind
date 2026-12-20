@@ -137,8 +137,8 @@ async function comBotao(botao, textoOcupado, operacao) {
 
 // ---------------------------------------------------------------- API
 
-async function api(caminho, { metodo = "GET", corpo } = {}) {
-    const headers = {};
+async function api(caminho, { metodo = "GET", corpo, cabecalhos = {} } = {}) {
+    const headers = { ...cabecalhos };
     if (corpo !== undefined) headers["Content-Type"] = "application/json";
     if (sessao.token) headers.Authorization = "Bearer " + sessao.token;
 
@@ -165,6 +165,12 @@ async function api(caminho, { metodo = "GET", corpo } = {}) {
     }
     if (!resposta.ok) throw new Error(mensagemErro(dados, resposta.status));
     return dados;
+}
+
+// Chave aleatória para a chave de idempotência (crypto.randomUUID só existe em HTTPS/localhost).
+function novaChave() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 const CAMPOS = {
@@ -538,6 +544,10 @@ async function vistaNovo() {
 
     $("#descricao").oninput = () => { $("#contador").textContent = `${$("#descricao").value.length} / 5000`; };
 
+    // Uma chave por pedido: se for preciso tentar de novo (ex.: erro 504), a mesma chave
+    // garante que o servidor não cria o pedido duas vezes. Muda se o texto mudar.
+    let chave = novaChave(), enviado = "";
+
     $("#form-novo").onsubmit = async (ev) => {
         ev.preventDefault();
         const assunto = $("#assunto").value.trim();
@@ -551,14 +561,17 @@ async function vistaNovo() {
             return;
         }
         $("#erro-novo").innerHTML = "";
+        const corpo = {
+            assunto, descricao,
+            departamento_id: $("#categoria").value ? Number($("#categoria").value) : null,
+            urgencia: $("#prioridade").value || null,
+        };
+        const assinatura = JSON.stringify(corpo);
+        if (enviado && enviado !== assinatura) chave = novaChave();
+        enviado = assinatura;
         try {
             const t = await comBotao($("#btn-novo"), "A analisar o pedido…", () => api("/tickets", {
-                metodo: "POST",
-                corpo: {
-                    assunto, descricao,
-                    departamento_id: $("#categoria").value ? Number($("#categoria").value) : null,
-                    urgencia: $("#prioridade").value || null,
-                },
+                metodo: "POST", corpo, cabecalhos: { "Idempotency-Key": chave },
             }));
             if (t.estado === "resolvido_ia") avisar(`Pedido #${t.id}: a IA encontrou uma resposta.`);
             else if (t.agente_nome) avisar(`Pedido #${t.id} registado e atribuído a ${t.agente_nome}.`);
