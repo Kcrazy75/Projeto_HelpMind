@@ -59,6 +59,10 @@ def atribuir(tickets, agentes):
     return _chamar("/atribuir", {"tickets": tickets, "agentes": agentes})
 
 
+def sugerir(texto, n=3):
+    return _chamar("/sugerir", {"texto": texto, "n": n})
+
+
 def metricas():
     return _chamar("/modelo", None)
 

@@ -7,3 +7,6 @@ certs/*.key
 certs/*.crt
 *.pem
 *.csr
+# frontend: dependências e build (geradas por npm)
+frontend/node_modules/
+frontend/dist/

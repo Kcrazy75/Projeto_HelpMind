@@ -83,6 +83,18 @@ class BaseConhecimento:
         i = int(semelhancas.argmax())
         return self.artigos[i], float(semelhancas[i])
 
+    def sugerir(self, consulta, n=3, minimo=0.08):
+        """Os n artigos mais parecidos com o texto (para sugerir enquanto se escreve)."""
+        self.atualizar()
+        if not self.artigos or self._matriz is None:
+            return []
+        vetor = self._vetorizador.transform([consulta])
+        if vetor.nnz == 0:
+            return []
+        semelhancas = cosine_similarity(vetor, self._matriz)[0]
+        ordem = semelhancas.argsort()[::-1][:n]
+        return [(self.artigos[int(i)], float(semelhancas[i])) for i in ordem if semelhancas[i] >= minimo]
+
 
 def urls_da_bd():
     return [os.getenv("DB_REPLICA_URL"), os.getenv("DB_PRIMARY_URL")]

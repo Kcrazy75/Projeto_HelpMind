@@ -2,6 +2,7 @@
 
 POST /triar     Classifica um pedido (ML) e procura uma resposta na base de conhecimento.
 POST /atribuir  Atribui tickets a agentes resolvendo um CSP.
+POST /sugerir   Artigos da base de conhecimento parecidos com um texto (enquanto se escreve).
 GET  /modelo    Metricas de avaliacao do modelo (para o relatorio).
 GET  /health    Estado do servico.
 
@@ -34,6 +35,11 @@ METRICAS = json.loads((PASTA_MODELO / "metricas.json").read_text(encoding="utf-8
 class Pedido(BaseModel):
     assunto: str = Field(max_length=200)
     descricao: str = Field(max_length=5000)
+
+
+class Consulta(BaseModel):
+    texto: str = Field(max_length=500)
+    n: int = Field(default=3, ge=1, le=10)
 
 
 class TicketCSP(BaseModel):
@@ -85,6 +91,13 @@ def triar(pedido: Pedido):
     resultado["resposta"] = (artigo["conteudo"]
                              if concorda and semelhanca >= LIMIAR_SIMILARIDADE else None)
     return resultado
+
+
+@app.post("/sugerir")
+def sugerir(consulta: Consulta):
+    return [{"id": a["id"], "titulo": a["titulo"], "departamento": a["departamento"],
+             "resumo": a["conteudo"][:160], "similaridade": round(s, 3)}
+            for a, s in base.sugerir(consulta.texto, consulta.n)]
 
 
 @app.post("/atribuir")

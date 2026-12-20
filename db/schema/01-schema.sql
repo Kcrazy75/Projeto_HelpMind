@@ -61,6 +61,8 @@ CREATE TABLE tickets (
     atualizado_em    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     fechado_em       DATETIME     NULL,
     chave_idempotencia VARCHAR(64) NULL,                        -- gerada pelo browser; evita pedidos duplicados
+    feedback_ia      ENUM('sim','nao') NULL,                    -- "Isto resolveu?" depois de uma resposta da IA
+    feedback_em      DATETIME     NULL,
     CONSTRAINT uq_ticket_idempotencia UNIQUE (utilizador_id, chave_idempotencia),
     CONSTRAINT fk_ticket_utilizador  FOREIGN KEY (utilizador_id)   REFERENCES utilizadores(id),
     CONSTRAINT fk_ticket_departamento FOREIGN KEY (departamento_id) REFERENCES departamentos(id),
@@ -110,4 +112,46 @@ CREATE TABLE auditoria (
     no_backend     VARCHAR(10)  NULL,                           -- que instância registou
     criado_em      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_auditoria_data (criado_em)
+);
+
+-- Notificações (sino e tempo real): uma linha por aviso a um utilizador.
+CREATE TABLE notificacoes (
+    id             BIGINT AUTO_INCREMENT PRIMARY KEY,
+    utilizador_id  INT          NOT NULL,                       -- quem recebe o aviso
+    ticket_id      INT          NULL,
+    tipo           VARCHAR(30)  NOT NULL,                       -- resposta, estado, atribuido
+    texto          VARCHAR(255) NOT NULL,
+    lida           BOOLEAN      NOT NULL DEFAULT FALSE,
+    criado_em      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_notificacao_utilizador FOREIGN KEY (utilizador_id) REFERENCES utilizadores(id) ON DELETE CASCADE,
+    CONSTRAINT fk_notificacao_ticket     FOREIGN KEY (ticket_id)     REFERENCES tickets(id) ON DELETE CASCADE,
+    INDEX idx_notificacao_utilizador (utilizador_id, id)
+);
+
+-- Revisão humana das classificações da IA com pouca confiança.
+-- As correções são exportadas como novos exemplos de treino do modelo.
+CREATE TABLE revisoes_ia (
+    ticket_id                   INT PRIMARY KEY,
+    revisto_por                 INT          NOT NULL,
+    decisao                     ENUM('confirmado','corrigido') NOT NULL,
+    departamento_ia             INT          NULL,              -- o que a IA tinha escolhido
+    urgencia_ia                 ENUM('baixa','media','alta') NULL,
+    departamento_correto        INT          NULL,
+    urgencia_correta            ENUM('baixa','media','alta') NULL,
+    criado_em                   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_revisao_ticket  FOREIGN KEY (ticket_id)   REFERENCES tickets(id) ON DELETE CASCADE,
+    CONSTRAINT fk_revisao_autor   FOREIGN KEY (revisto_por) REFERENCES utilizadores(id)
+);
+
+-- Respostas-modelo: textos que a equipa reutiliza ao responder.
+CREATE TABLE respostas_modelo (
+    id               INT AUTO_INCREMENT PRIMARY KEY,
+    titulo           VARCHAR(120) NOT NULL,
+    conteudo         TEXT         NOT NULL,
+    departamento_id  INT          NULL,                         -- NULL = serve para todas as categorias
+    criado_por       INT          NULL,
+    criado_em        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_resposta_departamento FOREIGN KEY (departamento_id) REFERENCES departamentos(id),
+    CONSTRAINT fk_resposta_autor        FOREIGN KEY (criado_por)      REFERENCES utilizadores(id)
 );
