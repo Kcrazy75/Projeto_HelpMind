@@ -46,7 +46,8 @@ export function aoSessaoExpirar(f: () => void) {
 
 const CAMPOS: Record<string, string> = {
   assunto: "Assunto", descricao: "Descrição", conteudo: "Conteúdo", email: "Email", password: "Password",
-  nova_password: "Nova password", nome: "Nome", codigo: "Código", hora_inicio: "Hora de início",
+  nova_password: "Nova password", atual: "Password atual", nova: "Nova password", telefone: "Telefone",
+  morada: "Morada", avisos_desligados: "Avisos", nome: "Nome", codigo: "Código", hora_inicio: "Hora de início",
   hora_fim: "Hora de fim", max_tickets_ativos: "Carga máxima", titulo: "Título",
 };
 
@@ -109,6 +110,14 @@ export async function api<T = unknown>(caminho: string, opcoes: Opcoes = {}): Pr
   }
   if (!resposta.ok) throw new ErroApi(mensagemErro(dados, resposta.status), resposta.status);
   return dados as T;
+}
+
+/** Imagem de um endpoint autenticado, como URL local (blob:). null quando não existe (204). */
+export async function obterImagem(caminho: string): Promise<string | null> {
+  const resposta = await pedido(caminho);
+  if (resposta.status === 204) return null;
+  if (!resposta.ok) throw new ErroApi(mensagemErro(null, resposta.status), resposta.status);
+  return URL.createObjectURL(await resposta.blob());
 }
 
 /** Descarrega um ficheiro (CSV) de um endpoint autenticado. */

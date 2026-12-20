@@ -12,12 +12,12 @@ import { Faisca, useAtrasado } from "./ui";
 import { useAvisar } from "./Avisos";
 
 const PAGINAS = {
-  requerente: [["/pedidos", "Os meus pedidos"], ["/novo", "Novo pedido"], ["/conhecimento", "Base de conhecimento"]],
+  requerente: [["/pedidos", "Os meus pedidos"], ["/novo", "Novo pedido"], ["/conhecimento", "Base de conhecimento"], ["/conta", "A minha conta"]],
   agente: [["/fila", "Fila de pedidos"], ["/revisao", "Revisão da IA"], ["/conhecimento", "Base de conhecimento"],
-           ["/respostas", "Respostas-modelo"]],
+           ["/respostas", "Respostas-modelo"], ["/conta", "A minha conta"]],
   admin: [["/painel", "Painel"], ["/fila", "Fila de pedidos"], ["/revisao", "Revisão da IA"],
           ["/conhecimento", "Base de conhecimento"], ["/respostas", "Respostas-modelo"],
-          ["/admin", "Utilizadores e categorias"], ["/auditoria", "Auditoria"]],
+          ["/admin", "Utilizadores e categorias"], ["/sistema", "Sistema"], ["/auditoria", "Auditoria"], ["/conta", "A minha conta"]],
 };
 
 export function Paleta({ aberta, fechar }: { aberta: boolean; fechar: () => void }) {

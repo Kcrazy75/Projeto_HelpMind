@@ -6,6 +6,8 @@ import type { Utilizador } from "./api/tipos";
 interface Sessao {
   utilizador: Utilizador | null;
   entrar: (token: string, u: Utilizador) => void;
+  /** Depois de alterar a conta: novo token e dados, sem apagar o que já está carregado. */
+  atualizar: (token: string, u: Utilizador) => void;
   sair: () => void;
 }
 
@@ -41,9 +43,19 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     setUtilizador(u);
   }, [cliente]);
 
+  const atualizar = useCallback((token: string, u: Utilizador) => {
+    definirToken(token);
+    try {
+      localStorage.setItem(CHAVES_SESSAO.CHAVE_UTILIZADOR, JSON.stringify(u));
+    } catch {
+      /* ignora */
+    }
+    setUtilizador(u);
+  }, []);
+
   useEffect(() => aoSessaoExpirar(sair), [sair]);
 
-  const valor = useMemo(() => ({ utilizador, entrar, sair }), [utilizador, entrar, sair]);
+  const valor = useMemo(() => ({ utilizador, entrar, atualizar, sair }), [utilizador, entrar, atualizar, sair]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 

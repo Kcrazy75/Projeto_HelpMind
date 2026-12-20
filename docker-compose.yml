@@ -45,6 +45,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       AI_URLS: http://ai1:8001,http://ai2:8001
       LIMIAR_CONFIANCA: "0.5"
+      CONTROLADOR_URL: http://controlador:8002
     depends_on:
       db1:
         condition: service_healthy
@@ -58,6 +59,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       AI_URLS: http://ai1:8001,http://ai2:8001
       LIMIAR_CONFIANCA: "0.5"
+      CONTROLADOR_URL: http://controlador:8002
     depends_on:
       db1:
         condition: service_healthy
@@ -86,6 +88,16 @@ services:
     depends_on:
       db1:
         condition: service_healthy
+
+  # ---------- Controlador dos containers (secção Sistema da administração) ----------
+  # Único serviço com acesso ao Docker. Não publica portas: só os backends lhe chegam,
+  # e só com o token derivado do JWT_SECRET.
+  controlador:
+    build: ./controlador
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
 
   # ---------- Base de dados: primaria + replica ----------
   db1:

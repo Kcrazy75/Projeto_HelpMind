@@ -23,7 +23,18 @@ CREATE TABLE utilizadores (
     password_hash  VARCHAR(255) NOT NULL,          -- scrypt + salt, nunca a password
     papel          ENUM('estudante','docente','agente','admin') NOT NULL DEFAULT 'estudante',
     ativo          BOOLEAN      NOT NULL DEFAULT TRUE,
+    telefone       VARCHAR(30)  NULL,
+    morada         VARCHAR(255) NULL,
+    avisos_desligados VARCHAR(40) NOT NULL DEFAULT '',  -- tipos de aviso que o utilizador desligou
     criado_em      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Fotos de perfil (256x256, WebP), numa tabela à parte para não pesarem nas listagens
+CREATE TABLE fotos_perfil (
+    utilizador_id  INT PRIMARY KEY,
+    imagem         MEDIUMBLOB NOT NULL,
+    atualizado_em  DATETIME   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_foto_utilizador FOREIGN KEY (utilizador_id) REFERENCES utilizadores(id) ON DELETE CASCADE
 );
 
 -- Dados extra dos agentes de apoio (restrições usadas pelo CSP de atribuição)
