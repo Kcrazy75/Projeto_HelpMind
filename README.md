@@ -26,6 +26,20 @@ Requisitos: Docker Desktop (com o Docker Compose) e Git.
 
 Para recriar a base de dados com os dados de demonstração (apaga os dados atuais): `docker compose down -v` e depois o passo 3.
 
+### Atualizar uma base de dados já existente
+As alterações ao esquema feitas depois da criação da base de dados estão em `db/migracoes/`. Cada ficheiro corre-se uma vez, como root, na primária (a réplica recebe a alteração pela replicação):
+```bash
+docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/001-idempotencia.sql
+docker compose up -d --build backend1 backend2
+```
+
+### Testes automáticos
+Os testes correm no GitHub Actions em cada push e pull request (`.github/workflows/testes.yml`). Para os correr localmente:
+```bash
+cd backend && pip install -r requirements.txt pytest httpx && pytest
+cd ../ai-service && pip install -r requirements.txt pytest && pytest
+```
+
 ### Contas de demonstração
 Todas usam a password `HelpMind2026!`. Os nomes e os pedidos são fictícios.
 
@@ -64,6 +78,7 @@ Todas usam a password `HelpMind2026!`. Os nomes e os pedidos são fictícios.
 | `frontend/` | Website (HTML, CSS e JavaScript sem frameworks), servido por 2 instâncias nginx |
 | `backend/` | API em Python (FastAPI), 2 instâncias |
 | `ai-service/` | Triagem por ML, resposta pela base de conhecimento e atribuição por CSP, 2 instâncias (ver `ai-service/README.md`) |
-| `db/` | Esquema MySQL, dados de demonstração e replicação primária → réplica (ver `db/README.md`) |
+| `db/` | Esquema MySQL, dados de demonstração, migrações e replicação primária → réplica (ver `db/README.md`) |
 | `nginx.conf` | Load balancer: `/api/` para os backends, o resto para os frontends; HTTPS (TLS 1.2/1.3) nas portas 443 e 8443, HTTP redireciona |
+| `.github/workflows/` | Testes automáticos (GitHub Actions) |
 | `certs/` | Script que gera a autoridade de certificação e o certificado HTTPS; as chaves privadas não vão para o GitHub |

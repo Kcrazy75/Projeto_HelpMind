@@ -15,7 +15,7 @@ import re
 from datetime import time as Hora, timedelta
 from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
@@ -443,9 +443,46 @@ def alterar_categoria(cid: int, dados: AlteraCategoria, request: Request,
 
 
 # ================================================================ pedidos
+# Chave de idempotência: o browser gera uma chave por submissão e repete-a se tiver de
+# voltar a enviar o mesmo pedido (por exemplo, depois de um erro 504). Se o primeiro envio
+# tiver sido gravado, o segundo devolve o pedido já existente em vez de criar um duplicado.
+_CHAVE_VALIDA = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
+def _chave_idempotencia(request):
+    chave = request.headers.get("Idempotency-Key")
+    if chave is None:
+        return None
+    if not _CHAVE_VALIDA.match(chave):
+        raise HTTPException(400, "Chave de idempotência inválida.")
+    return chave
+
+
+def _pedido_ja_criado(uid, chave):
+    """Devolve o pedido já gravado com esta chave (ou None). Lê na primária,
+    porque a réplica pode ainda não ter o pedido acabado de criar."""
+    with db.transacao() as conn:
+        r = executar(conn, "SELECT id FROM tickets WHERE utilizador_id = :u AND chave_idempotencia = :k",
+                     u=uid, k=chave).first()
+        return None if r is None else {**_detalhe(r.id, conn), "repetido": True}
+
+
+def _e_chave_duplicada(erro):
+    origem = getattr(erro, "orig", None)
+    args = getattr(origem, "args", ())
+    return bool(args) and args[0] == 1062 and "uq_ticket_idempotencia" in str(args[-1])
+
+
 @app.post("/tickets", status_code=201)
-def criar_ticket(dados: NovoTicket, request: Request,
+def criar_ticket(dados: NovoTicket, request: Request, response: Response,
                  u=Depends(exigir_papel(*REQUERENTES))):
+    chave = _chave_idempotencia(request)
+    if chave:
+        existente = _pedido_ja_criado(u["id"], chave)
+        if existente:
+            response.status_code = 200      # não foi criado agora: já existia
+            return existente
+
     assunto, descricao = dados.assunto.strip(), dados.descricao.strip()
     escolhida = _categoria_ativa(dados.departamento_id) if dados.departamento_id else None
 
@@ -470,11 +507,27 @@ def criar_ticket(dados: NovoTicket, request: Request,
     if dep_id and not responde_ia:
         agente, motivo = _escolher_agente(dep_id, urgencia or "media")
 
+    try:
+        return _gravar_ticket(request, u, chave, assunto, descricao, dep_id, urgencia, origem, triagem,
+                              escolhida, dados, responde_ia, sugere_artigo, agente, motivo)
+    except IntegrityError as erro:
+        # Outro envio com a mesma chave foi gravado entretanto (ex.: noutro backend).
+        if chave and _e_chave_duplicada(erro):
+            existente = _pedido_ja_criado(u["id"], chave)
+            if existente:
+                response.status_code = 200
+                return existente
+        raise
+
+
+def _gravar_ticket(request, u, chave, assunto, descricao, dep_id, urgencia, origem, triagem,
+                   escolhida, dados, responde_ia, sugere_artigo, agente, motivo):
     with db.transacao() as conn:
         r = executar(conn, "INSERT INTO tickets (utilizador_id, assunto, descricao, departamento_id, "
-                           "urgencia, origem_triagem, confianca_ia) VALUES (:u, :a, :d, :dep, :urg, :o, :c)",
+                           "urgencia, origem_triagem, confianca_ia, chave_idempotencia) "
+                           "VALUES (:u, :a, :d, :dep, :urg, :o, :c, :k)",
                      u=u["id"], a=assunto, d=descricao, dep=dep_id, urg=urgencia, o=origem,
-                     c=triagem["confianca"] if triagem else None)
+                     c=triagem["confianca"] if triagem else None, k=chave)
         tid = r.lastrowid
 
         if triagem:
