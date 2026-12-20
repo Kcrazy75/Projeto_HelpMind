@@ -31,7 +31,7 @@ export function RevisaoIA() {
       <section className="hm-card faixa-ia">
         <span className="hm-ai-spark grande"><Faisca tamanho={18} /></span>
         <p>As suas confirmações e correções ficam guardadas como exemplos revistos por pessoas.
-          {dados.data && <> Já há <strong>{dados.data.revistos} revistos</strong>, dos quais <strong>{dados.data.corrigidos} corrigidos</strong>.</>}
+          {dados.data && <> Revistas até agora: <strong>{dados.data.revistos}</strong> (corrigidas: <strong>{dados.data.corrigidos}</strong>).</>}
           {eu.papel === "admin" && " Exporte-os e acrescente-os a ai-service/dados/tickets_treino.csv para o próximo treino do modelo."}</p>
       </section>
 

@@ -20,11 +20,12 @@ function Indicador({ nome, valor, delta, bom }: { nome: string; valor: string; d
   );
 }
 
-function variacao(atual: number | null, anterior: number | null, sufixo: string, menorEMelhor = false) {
+function variacao(atual: number | null, anterior: number | null, sufixo: string, menorEMelhor = false,
+                  formatar: (n: number) => string = (n) => `${n}${sufixo}`) {
   if (atual === null || anterior === null) return { delta: null, bom: null };
   const d = atual - anterior;
   if (d === 0) return { delta: "igual ao período anterior", bom: null };
-  return { delta: `${d > 0 ? "+" : "−"}${Math.abs(d)}${sufixo} vs. período anterior`, bom: menorEMelhor ? d < 0 : d > 0 };
+  return { delta: `${d > 0 ? "+" : "−"}${formatar(Math.abs(d))} vs. período anterior`, bom: menorEMelhor ? d < 0 : d > 0 };
 }
 
 export function PainelAdmin() {
@@ -55,7 +56,7 @@ function Conteudo({ p }: { p: Painel }) {
   const a: Periodo = p.atual, b: Periodo = p.anterior;
   const rec = b.recebidos ? Math.round(((a.recebidos - b.recebidos) / b.recebidos) * 100) : null;
   const ia = variacao(a.resolvidos_ia_pct, b.resolvidos_ia_pct, " pp");
-  const tempo = variacao(a.resposta_min, b.resposta_min, " min", true);
+  const tempo = variacao(a.resposta_min, b.resposta_min, "", true, minutosLegivel);
   const sat = variacao(a.satisfacao_pct, b.satisfacao_pct, " pp");
   const dados = p.por_dia.map((d) => ({
     dia: new Date(d.dia + "T12:00").toLocaleDateString("pt-PT", { day: "numeric", month: "short" }),

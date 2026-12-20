@@ -594,7 +594,7 @@ def _gravar_ticket(request, u, chave, assunto, descricao, dep_id, urgencia, orig
             executar(conn, "UPDATE tickets SET estado = 'resolvido_ia' WHERE id = :t", t=tid)
             _msg(conn, tid, "ia", f"Com base no artigo «{triagem['artigo_titulo']}»:\n\n{triagem['resposta']}")
             _msg(conn, tid, "sistema", "Respondido automaticamente pela IA. Se a resposta não "
-                                       "resolver o problema, escolha \"Falar com um humano\".")
+                                       "resolver o problema, responda «Não» em «Isto resolveu o problema?».")
         elif agente:
             _atribuir(conn, tid, agente, f"Atribuído a {_nome_utilizador(conn, agente)} "
                                          "pelo algoritmo de atribuição (CSP).")

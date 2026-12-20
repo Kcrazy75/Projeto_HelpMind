@@ -80,7 +80,7 @@ export function Paleta({ aberta, fechar }: { aberta: boolean; fechar: () => void
             {artigos.data.slice(0, 4).map((a) => (
               <Command.Item key={a.id} value={`a${a.id}`} onSelect={() => ir(`/conhecimento?artigo=${a.id}`)}>
                 <span className="icone-ia"><Faisca tamanho={12} /></span><span className="cresce">{a.titulo}</span>
-                <span className="suave">{a.usos ? `${a.usos} respostas` : a.departamento_nome}</span>
+                <span className="suave">{a.usos ? `${a.usos} ${a.usos === 1 ? "resposta" : "respostas"}` : a.departamento_nome}</span>
               </Command.Item>
             ))}
           </Command.Group>

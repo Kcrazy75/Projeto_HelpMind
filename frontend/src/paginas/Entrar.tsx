@@ -71,8 +71,8 @@ export function Entrar() {
       <section className="entrada-form">
         <div className="hm-card entrada-cartao">
           <div className="separadores" role="tablist" aria-label="Modo">
-            <button role="tab" aria-selected={!registo} onClick={() => mudar("login")}>Entrar</button>
-            <button role="tab" aria-selected={registo} onClick={() => mudar("registo")}>Criar conta</button>
+            <button type="button" role="tab" aria-selected={!registo} onClick={() => mudar("login")}>Entrar</button>
+            <button type="button" role="tab" aria-selected={registo} onClick={() => mudar("registo")}>Criar conta</button>
           </div>
           <h2 className="h2">{registo ? "Criar conta" : "Entrar no HelpMind"}</h2>
           <Erro erro={erro} />

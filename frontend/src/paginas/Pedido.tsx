@@ -118,7 +118,7 @@ function RespostaIA({ m, t, podeAvaliar, onAtualizar, fazer }: {
   const [ocupado, setOcupado] = useState<"sim" | "nao" | null>(null);
   const origem = /artigo «([^»]+)»/.exec(m.conteudo)?.[1];
   const texto = m.conteudo.replace(/^Com base no artigo «[^»]+»:\s*/, "").replace(/^Como o pedido tem prioridade alta[^«]*«[^»]+»\s*/, "");
-  const sugestao = t.estado !== "resolvido_ia";
+  const sugestao = m.conteudo.startsWith("Como o pedido tem prioridade alta");
   const perguntar = podeAvaliar && !t.feedback_ia && t.estado !== "fechado";
 
   async function responder(resolveu: boolean) {
@@ -234,7 +234,7 @@ function Responder({ t, dono, equipa, onAtualizar }: { t: Ticket; dono: boolean;
 }
 
 function LinhaDoTempo({ t, eventos }: { t: Ticket; eventos: Mensagem[] }) {
-  const tom = (texto: string) => /^IA |IA \(|confirmada|IA:/.test(texto) ? "ai"
+  const tom = (texto: string) => /\bIA\b/.test(texto) ? "ai"
     : /Atribuído|assumido|atribuído/.test(texto) ? "brand"
     : /fechado|resolveu|Resolvido/.test(texto) ? "success" : "";
   const Icone = ({ tipo }: { tipo: string }) => tipo === "ai" ? <Faisca tamanho={13} />

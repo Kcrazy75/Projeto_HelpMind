@@ -103,7 +103,6 @@ export function NovoPedido() {
                   <li key={s.id}>
                     <Link to={`/conhecimento?artigo=${s.id}`} target="_blank" rel="noopener" className="sugestao">
                       <span><strong>{s.titulo}</strong><small>{s.resumo}</small></span>
-                      {s.semelhanca !== null && <span className="mono sugestao-pct">{Math.round(s.semelhanca * 100)}%</span>}
                     </Link>
                   </li>
                 ))}

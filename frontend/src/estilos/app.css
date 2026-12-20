@@ -81,6 +81,7 @@ p.estado-vazio { flex-direction: row; }
 /* ---------- topo (estudantes e docentes) ---------- */
 .app-requerente { min-height: 100vh; display: flex; flex-direction: column; }
 .topo { background: var(--surface-1); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.topo .conta-nome { display: none; }
 .topo-interior { max-width: 1120px; margin: 0 auto; padding: 10px var(--space-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
 .marca { display: flex; }
 .marca img { height: 32px; width: auto; }
