@@ -10,3 +10,6 @@ certs/*.crt
 # frontend: dependências e build (geradas por npm)
 frontend/node_modules/
 frontend/dist/
+
+# cópias de segurança da base de dados (podem conter dados pessoais)
+backups/

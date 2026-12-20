@@ -4,7 +4,13 @@ name: sinapse
 services:
   # ---------- Load balancers (2 instancias) ----------
   nginx1:
+    restart: on-failure
     image: nginx:latest
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/443'"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     ports:
       - "80:80"
       - "443:443"
@@ -14,7 +20,13 @@ services:
     depends_on: [frontend1, frontend2, backend1, backend2]
 
   nginx2:
+    restart: on-failure
     image: nginx:latest
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/443'"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     ports:
       - "8080:80"
       - "8443:443"
@@ -27,19 +39,32 @@ services:
   # O site (React + TypeScript) é compilado na imagem: depois de mudar o frontend,
   # docker compose up -d --build frontend1 frontend2
   frontend1:
+    restart: on-failure
     build: ./frontend
     image: sinapse-frontend:latest
     environment:
       - FRONTEND_ID=1
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
 
   frontend2:
+    restart: on-failure
     build: ./frontend
     image: sinapse-frontend:latest
     environment:
       - FRONTEND_ID=2
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
 
   # ---------- Backend (2 instancias) ----------
   backend1:
+    restart: on-failure
     build: ./backend
     environment:
       NODE_ID: "1"
@@ -49,11 +74,18 @@ services:
       AI_URLS: http://ai1:8001,http://ai2:8001
       LIMIAR_CONFIANCA: "0.5"
       CONTROLADOR_URL: http://controlador:8002
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/vivo', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       db1:
         condition: service_healthy
 
   backend2:
+    restart: on-failure
     build: ./backend
     environment:
       NODE_ID: "2"
@@ -63,12 +95,19 @@ services:
       AI_URLS: http://ai1:8001,http://ai2:8001
       LIMIAR_CONFIANCA: "0.5"
       CONTROLADOR_URL: http://controlador:8002
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/vivo', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       db1:
         condition: service_healthy
 
   # ---------- Servico de IA (2 instancias) ----------
   ai1:
+    restart: on-failure
     build: ./ai-service
     image: sinapse-ai:latest
     environment:
@@ -76,11 +115,18 @@ services:
       DB_PRIMARY_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}?charset=utf8mb4
       DB_REPLICA_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db2:3306/${DB_NAME}?charset=utf8mb4
       LIMIAR_SIMILARIDADE: "0.25"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/vivo', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     depends_on:
       db1:
         condition: service_healthy
 
   ai2:
+    restart: on-failure
     build: ./ai-service
     image: sinapse-ai:latest
     environment:
@@ -88,6 +134,12 @@ services:
       DB_PRIMARY_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}?charset=utf8mb4
       DB_REPLICA_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db2:3306/${DB_NAME}?charset=utf8mb4
       LIMIAR_SIMILARIDADE: "0.25"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/vivo', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     depends_on:
       db1:
         condition: service_healthy
@@ -96,14 +148,22 @@ services:
   # Único serviço com acesso ao Docker. Não publica portas: só os backends lhe chegam,
   # e só com o token derivado do JWT_SECRET.
   controlador:
+    restart: on-failure
     build: ./controlador
     environment:
       JWT_SECRET: ${JWT_SECRET}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   # ---------- Base de dados: primaria + replica ----------
   db1:
+    restart: on-failure
     image: mysql:8.0
     command: --server-id=1 --log-bin=mysql-bin --gtid-mode=ON --enforce-gtid-consistency=ON --character-set-server=utf8mb4
     env_file: .env
@@ -120,6 +180,7 @@ services:
       retries: 30
 
   db2:
+    restart: on-failure
     image: mysql:8.0
     hostname: db2
     command: --server-id=2 --log-bin=mysql-bin --gtid-mode=ON --enforce-gtid-consistency=ON --character-set-server=utf8mb4 --read-only=ON --relay-log=db2-relay-bin --relay-log-recovery=ON
@@ -137,6 +198,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+
+  # ---------- Cópias de segurança da base de dados ----------
+  # Uma cópia ao arrancar e depois de 24 em 24 h, feita na réplica (db2) para não pesar na
+  # primária. Guarda as 7 últimas diárias e 4 semanais em BACKUP_DIR (.env; por omissão ./backups).
+  backup:
+    image: mysql:8.0
+    restart: on-failure
+    env_file: .env
+    entrypoint: ["bash", "/backup.sh"]
+    volumes:
+      - ./db/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      db2:
+        condition: service_healthy
 
 volumes:
   db1_data:

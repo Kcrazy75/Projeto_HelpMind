@@ -424,6 +424,13 @@ def _devolver_a_fila(conn, agente_id, motivo):
 
 
 # ================================================================ saúde
+@app.get("/vivo")
+def vivo():
+    """Verificação de vida para o Docker: não depende da base de dados nem da IA,
+    para uma falha da BD não fazer reiniciar as APIs sem motivo."""
+    return {"ok": True}
+
+
 @app.get("/health")
 def health():
     return {
@@ -453,9 +460,37 @@ def registo(dados: Registo, request: Request):
     return {"token": criar_token(u), "utilizador": u}
 
 
+# Limite de tentativas: 5 passwords erradas seguidas na mesma conta, ou 30 vindas do mesmo IP
+# (no campus muitos estudantes partilham um IP), bloqueiam novas tentativas durante 15 minutos.
+# Conta-se no registo de auditoria, que é partilhado pelas duas APIs e pelos processos de cada uma.
+LIMITE_CONTA, LIMITE_IP, JANELA_MIN = 5, 30, 15
+
+
+def _login_bloqueado(email, ip):
+    try:
+        with db.primaria.connect() as conn:
+            conta = executar(conn, f"""
+                SELECT COUNT(*) FROM auditoria
+                WHERE acao = 'login_falhado' AND detalhe = :e
+                  AND criado_em > NOW() - INTERVAL {JANELA_MIN} MINUTE
+                  AND id > COALESCE((SELECT MAX(id) FROM auditoria WHERE acao = 'login' AND detalhe = :e), 0)""",
+                e=email).scalar()
+            por_ip = executar(conn, f"""
+                SELECT COUNT(*) FROM auditoria
+                WHERE acao = 'login_falhado' AND ip = :ip
+                  AND criado_em > NOW() - INTERVAL {JANELA_MIN} MINUTE""", ip=ip).scalar() if ip else 0
+        return conta >= LIMITE_CONTA or por_ip >= LIMITE_IP
+    except Exception:
+        return False        # sem a primária não se bloqueia ninguém: o login continua a funcionar
+
+
 @app.post("/auth/login")
 def login(dados: Login, request: Request):
     email = dados.email.strip().lower()
+    if _login_bloqueado(email, _ip(request)):
+        auditar(request, None, "login_bloqueado", email)
+        raise HTTPException(429, f"Demasiadas tentativas falhadas. Por segurança, espere até {JANELA_MIN} minutos "
+                                 "e tente de novo, ou recupere a password.")
     u = db.ler_um("SELECT id, nome, email, papel, password_hash, ativo "
                   "FROM utilizadores WHERE email = :e", e=email)
     if u is None:
