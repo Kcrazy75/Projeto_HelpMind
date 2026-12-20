@@ -21,21 +21,19 @@ services:
     depends_on: [frontend1, frontend2, backend1, backend2]
 
   # ---------- Frontend (2 instancias) ----------
+  # O site (React + TypeScript) é compilado na imagem: depois de mudar o frontend,
+  # docker compose up -d --build frontend1 frontend2
   frontend1:
-    image: nginx:latest
+    build: ./frontend
+    image: helpmind-frontend:latest
     environment:
       - FRONTEND_ID=1
-    volumes:
-      - ./frontend/html:/usr/share/nginx/html:ro
-      - ./frontend/default.conf.template:/etc/nginx/templates/default.conf.template:ro
 
   frontend2:
-    image: nginx:latest
+    build: ./frontend
+    image: helpmind-frontend:latest
     environment:
       - FRONTEND_ID=2
-    volumes:
-      - ./frontend/html:/usr/share/nginx/html:ro
-      - ./frontend/default.conf.template:/etc/nginx/templates/default.conf.template:ro
 
   # ---------- Backend (2 instancias) ----------
   backend1:
