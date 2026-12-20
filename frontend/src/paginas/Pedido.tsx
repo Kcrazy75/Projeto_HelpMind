@@ -82,7 +82,7 @@ export function PaginaPedido() {
         <aside className="coluna-lateral pilha">
           {equipa && <Gestao t={t} onAtualizar={atualizar} assumir={() => fazer("assumir")} ocupado={acao.isPending} />}
           <LinhaDoTempo t={t} eventos={eventos} />
-          <section className="hm-card cartao-compacto">
+          <section className="sn-card cartao-compacto">
             <h2 className="h3">Detalhes</h2>
             <dl className="detalhes">
               <dt>Categoria</dt><dd>{t.departamento_nome || "Por triar"}</dd>
@@ -100,7 +100,7 @@ export function PaginaPedido() {
 
 function MensagemCartao({ autor, autorId, quando: q, texto, nota, equipa }: { autor: string | null; autorId?: number | null; quando: string; texto: string; nota?: boolean; equipa?: boolean }) {
   return (
-    <article className={`hm-card mensagem${nota ? " mensagem-nota" : ""}`}>
+    <article className={`sn-card mensagem${nota ? " mensagem-nota" : ""}`}>
       <div className="mensagem-topo">
         <Avatar nome={autor} escuro={equipa} uid={autorId} />
         <strong>{autor || "—"}</strong>
@@ -137,15 +137,15 @@ function RespostaIA({ m, t, podeAvaliar, onAtualizar, fazer }: {
   }
 
   return (
-    <section className="hm-ai" aria-label="Resposta da IA">
-      <div className="hm-ai-head">
-        <span className="hm-ai-spark"><Faisca /></span>
+    <section className="sn-ai" aria-label="Resposta da IA">
+      <div className="sn-ai-head">
+        <span className="sn-ai-spark"><Faisca /></span>
         <span>{sugestao ? "Sugestão da IA" : "Resposta da IA"}{origem ? ` · artigo «${origem}»` : ""} · {quando(m.criado_em)}</span>
       </div>
-      <p className="hm-ai-body mensagem-texto">{texto}</p>
+      <p className="sn-ai-body mensagem-texto">{texto}</p>
       <Confianca valor={t.confianca_ia} />
       {perguntar && (
-        <div className="hm-ai-ask">
+        <div className="sn-ai-ask">
           <p>Isto resolveu o problema?</p>
           <Botao pequeno ocupado={ocupado === "sim"} onClick={() => responder(true)}><Check size={16} aria-hidden="true" />Sim, resolveu</Botao>
           <Botao pequeno variante="ghost" ocupado={ocupado === "nao"} onClick={() => responder(false)}>
@@ -154,7 +154,7 @@ function RespostaIA({ m, t, podeAvaliar, onAtualizar, fazer }: {
         </div>
       )}
       {t.feedback_ia && podeAvaliar && (
-        <p className="hm-help avaliado">{t.feedback_ia === "sim" ? "Indicou que esta resposta resolveu o problema." : "Indicou que esta resposta não resolveu o problema."}</p>
+        <p className="sn-help avaliado">{t.feedback_ia === "sim" ? "Indicou que esta resposta resolveu o problema." : "Indicou que esta resposta não resolveu o problema."}</p>
       )}
     </section>
   );
@@ -208,18 +208,18 @@ function Responder({ t, dono, equipa, onAtualizar }: { t: Ticket; dono: boolean;
   }
 
   return (
-    <form className="hm-card pilha-pequena" onSubmit={(e) => enviar(e, false)} noValidate>
+    <form className="sn-card pilha-pequena" onSubmit={(e) => enviar(e, false)} noValidate>
       <div className="linha-entre">
         <label htmlFor="resposta" className="rotulo">{dono ? "Responder ou acrescentar informação" : "Responder"}</label>
         {equipa && !dono && !!doPedido.length && (
-          <select className="hm-input select-pequeno" aria-label="Inserir resposta-modelo" value="" onChange={(e) => inserir(e.target.value)}>
+          <select className="sn-input select-pequeno" aria-label="Inserir resposta-modelo" value="" onChange={(e) => inserir(e.target.value)}>
             <option value="">Inserir resposta-modelo…</option>
             {doPedido.map((r) => <option key={r.id} value={r.id}>{r.titulo}</option>)}
           </select>
         )}
       </div>
       <Erro erro={erro} />
-      <textarea id="resposta" className="hm-input" rows={4} maxLength={5000} value={texto} onChange={(e) => setTexto(e.target.value)}
+      <textarea id="resposta" className="sn-input" rows={4} maxLength={5000} value={texto} onChange={(e) => setTexto(e.target.value)}
                 placeholder={dono ? "Escreva aqui a sua mensagem…" : "Mensagem para quem submeteu o pedido, ou nota interna para a equipa…"} />
       <div className="botoes">
         <Botao variante="primary" type="submit" ocupado={ocupado === "publica"} textoOcupado="A enviar…">{dono ? "Enviar" : "Enviar resposta"}</Botao>
@@ -238,27 +238,27 @@ function LinhaDoTempo({ t, eventos }: { t: Ticket; eventos: Mensagem[] }) {
     : /Atribuído|assumido|atribuído/.test(texto) ? "brand"
     : /fechado|resolveu|Resolvido/.test(texto) ? "success" : "";
   const Icone = ({ tipo }: { tipo: string }) => tipo === "ai" ? <Faisca tamanho={13} />
-    : tipo === "brand" ? <UserCheck className="hm-icon" aria-hidden="true" />
-    : tipo === "success" ? <Check className="hm-icon" aria-hidden="true" /> : <Clock className="hm-icon" aria-hidden="true" />;
+    : tipo === "brand" ? <UserCheck className="sn-icon" aria-hidden="true" />
+    : tipo === "success" ? <Check className="sn-icon" aria-hidden="true" /> : <Clock className="sn-icon" aria-hidden="true" />;
   const pendente: Partial<Record<Estado, string>> = {
     aberto: "Na fila, à espera de um agente", atribuido: "Em análise pela equipa", a_aguardar: "A aguardar resposta de quem submeteu",
   };
   return (
-    <section className="hm-card cartao-compacto">
+    <section className="sn-card cartao-compacto">
       <h2 className="h3">Linha do tempo</h2>
-      <ol className="hm-timeline">
-        <li><span className="hm-step-dot"><Inbox className="hm-icon" aria-hidden="true" /></span>
-          <div><p className="hm-step-title">Pedido criado</p><p className="hm-step-meta">{dataHora(t.criado_em)}</p></div></li>
+      <ol className="sn-timeline">
+        <li><span className="sn-step-dot"><Inbox className="sn-icon" aria-hidden="true" /></span>
+          <div><p className="sn-step-title">Pedido criado</p><p className="sn-step-meta">{dataHora(t.criado_em)}</p></div></li>
         {eventos.map((m) => {
           const tipo = tom(m.conteudo);
           return (
-            <li key={m.id}><span className="hm-step-dot" data-tone={tipo || undefined}><Icone tipo={tipo} /></span>
-              <div><p className="hm-step-title evento-texto">{m.conteudo}</p><p className="hm-step-meta">{dataHora(m.criado_em)}</p></div></li>
+            <li key={m.id}><span className="sn-step-dot" data-tone={tipo || undefined}><Icone tipo={tipo} /></span>
+              <div><p className="sn-step-title evento-texto">{m.conteudo}</p><p className="sn-step-meta">{dataHora(m.criado_em)}</p></div></li>
           );
         })}
         {pendente[t.estado] && (
-          <li data-pending=""><span className="hm-step-dot"><Clock className="hm-icon" aria-hidden="true" /></span>
-            <div><p className="hm-step-title">{pendente[t.estado]}</p><p className="hm-step-meta">{ESTADOS[t.estado]}</p></div></li>
+          <li data-pending=""><span className="sn-step-dot"><Clock className="sn-icon" aria-hidden="true" /></span>
+            <div><p className="sn-step-title">{pendente[t.estado]}</p><p className="sn-step-meta">{ESTADOS[t.estado]}</p></div></li>
         )}
       </ol>
     </section>
@@ -316,37 +316,37 @@ function Gestao({ t, onAtualizar, assumir, ocupado }: { t: Ticket; onAtualizar: 
   }
 
   return (
-    <section className="hm-card cartao-compacto" aria-labelledby="titulo-gestao">
+    <section className="sn-card cartao-compacto" aria-labelledby="titulo-gestao">
       <h2 id="titulo-gestao" className="h3">Gestão do pedido</h2>
       {eu.papel === "agente" && t.estado === "aberto" && !t.agente_id && (
         <Botao variante="primary" className="largo margem-baixo" ocupado={ocupado} onClick={assumir}>Assumir este pedido</Botao>
       )}
       <Erro erro={erro} />
       <form onSubmit={guardar} className="pilha-pequena">
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="g-estado">Estado</label>
-          <select id="g-estado" className="hm-input" value={estado} onChange={(e) => setEstado(e.target.value as Estado)}>
+          <select id="g-estado" className="sn-input" value={estado} onChange={(e) => setEstado(e.target.value as Estado)}>
             {(Object.keys(ESTADOS) as Estado[]).filter((k) => k !== "resolvido_ia" || t.estado === "resolvido_ia").map((k) =>
               <option key={k} value={k} disabled={k === "resolvido_ia"}>{ESTADOS[k]}</option>)}
           </select>
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="g-cat">Categoria</label>
-          <select id="g-cat" className="hm-input" value={dep} onChange={(e) => { setDep(e.target.value); setAgente(""); }}>
+          <select id="g-cat" className="sn-input" value={dep} onChange={(e) => { setDep(e.target.value); setAgente(""); }}>
             {!t.departamento_id && <option value="">Por triar</option>}
             {categorias.data?.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="g-prio">Prioridade</label>
-          <select id="g-prio" className="hm-input" value={prioridade} onChange={(e) => setPrioridade(e.target.value)}>
+          <select id="g-prio" className="sn-input" value={prioridade} onChange={(e) => setPrioridade(e.target.value)}>
             {!t.urgencia && <option value="">Por definir</option>}
             {Object.entries(PRIORIDADES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="g-agente">Responsável</label>
-          <select id="g-agente" className="hm-input" value={agente} onChange={(e) => setAgente(e.target.value)} aria-describedby="ajuda-agente">
+          <select id="g-agente" className="sn-input" value={agente} onChange={(e) => setAgente(e.target.value)} aria-describedby="ajuda-agente">
             <option value="">Sem responsável (fica na fila)</option>
             {t.agente_id && !possiveis.some((a) => a.id === t.agente_id) && String(t.agente_id) === agente &&
               <option value={t.agente_id}>{t.agente_nome}</option>}
@@ -354,7 +354,7 @@ function Gestao({ t, onAtualizar, assumir, ocupado }: { t: Ticket; onAtualizar: 
               <option key={a.id} value={a.id}>{a.nome} ({a.tickets_ativos}/{a.max_tickets_ativos}){a.disponivel ? "" : " · indisponível"}</option>
             ))}
           </select>
-          <span id="ajuda-agente" className="hm-help">{possiveis.length ? "Entre parênteses: pedidos em curso / carga máxima." : "Não há agentes para esta categoria."}</span>
+          <span id="ajuda-agente" className="sn-help">{possiveis.length ? "Entre parênteses: pedidos em curso / carga máxima." : "Não há agentes para esta categoria."}</span>
         </div>
         <Botao variante="primary" type="submit" className="largo" ocupado={aGuardar} textoOcupado="A guardar…">Guardar alterações</Botao>
       </form>

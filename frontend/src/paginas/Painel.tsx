@@ -12,10 +12,10 @@ const COR = { indigo: "#4f46e5", cyan: "#22d3ee", linha: "#e1e3ef", texto: "#5b5
 
 function Indicador({ nome, valor, delta, bom }: { nome: string; valor: string; delta?: string | null; bom?: boolean | null }) {
   return (
-    <div className="hm-stat">
-      <p className="hm-stat-label">{nome}</p>
-      <p className="hm-stat-value">{valor}</p>
-      {delta && <span className="hm-stat-delta" data-trend={bom === null || bom === undefined ? undefined : bom ? "up" : "down"}>{delta}</span>}
+    <div className="sn-stat">
+      <p className="sn-stat-label">{nome}</p>
+      <p className="sn-stat-value">{valor}</p>
+      {delta && <span className="sn-stat-delta" data-trend={bom === null || bom === undefined ? undefined : bom ? "up" : "down"}>{delta}</span>}
     </div>
   );
 }
@@ -38,13 +38,13 @@ export function PainelAdmin() {
       <Cabecalho antes={`Últimos ${dias} dias`} titulo="Painel"
                  acoes={<>
                    <label className="sr-only" htmlFor="periodo">Período</label>
-                   <select id="periodo" className="hm-input select-pequeno" value={dias} onChange={(e) => setDias(Number(e.target.value))}>
+                   <select id="periodo" className="sn-input select-pequeno" value={dias} onChange={(e) => setDias(Number(e.target.value))}>
                      <option value={7}>7 dias</option><option value={14}>14 dias</option><option value={30}>30 dias</option><option value={90}>90 dias</option>
                    </select>
                  </>} />
       {painel.isLoading ? <Carregar /> : painel.isError ? <Erro erro={painel.error} /> : <Conteudo p={painel.data!} />}
       <Agentes />
-      <section className="hm-card">
+      <section className="sn-card">
         <h2 className="h3">Modelo de IA (triagem)</h2>
         {modelo.isLoading ? <Carregar texto="A carregar as métricas…" /> : modelo.isError ? <Erro erro={modelo.error} /> : <Modelo m={modelo.data!} />}
       </section>
@@ -73,7 +73,7 @@ function Conteudo({ p }: { p: Painel }) {
         <Indicador nome={`"Isto resolveu?" (${a.feedbacks} respostas)`} valor={a.satisfacao_pct === null ? "–" : `${a.satisfacao_pct}%`} {...sat} />
       </div>
       <div className="duas-colunas">
-        <section className="hm-card coluna-principal">
+        <section className="sn-card coluna-principal">
           <h2 className="h3">Pedidos por dia</h2>
           <div className="grafico" role="img"
                aria-label={`Gráfico de barras dos pedidos por dia: ${a.recebidos} pedidos no período, ${a.resolvidos_ia_pct ?? 0}% respondidos pela IA.`}>
@@ -90,7 +90,7 @@ function Conteudo({ p }: { p: Painel }) {
           </div>
           <div className="legenda"><span><i style={{ background: COR.cyan }} />Respondidos pela IA</span><span><i style={{ background: COR.indigo }} />Por pessoas</span></div>
         </section>
-        <section className="hm-card coluna-lateral">
+        <section className="sn-card coluna-lateral">
           <h2 className="h3">Por categoria</h2>
           <div className="barras">
             {p.por_categoria.length ? p.por_categoria.map((c) => (
@@ -123,7 +123,7 @@ function Agentes() {
     }
   }
   return (
-    <section className="hm-card">
+    <section className="sn-card">
       <h2 className="h3">Carga dos agentes agora</h2>
       <p className="suave pequeno">Restrições usadas na atribuição automática (CSP): especialidade, carga máxima e horário.</p>
       {agentes.isLoading ? <Carregar /> : agentes.isError ? <Erro erro={agentes.error} /> : (

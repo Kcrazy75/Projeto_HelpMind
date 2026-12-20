@@ -1,6 +1,6 @@
 -- =====================================================================
--- Help Mind - Dados iniciais de demonstração
--- Todas as contas de demonstração usam a password: HelpMind2026!
+-- Sinapse - Dados iniciais de demonstração
+-- Todas as contas de demonstração usam a password: Sinapse2026!
 -- (só para o protótipo; numa instalação real estas contas não existem)
 -- =====================================================================
 
@@ -12,16 +12,16 @@ INSERT INTO departamentos (id, codigo, nome, descricao) VALUES
 (3, 'ACAD', 'Serviços Académicos',   'Inscrições, certidões, exames, regulamentos');
 
 INSERT INTO utilizadores (id, nome, email, password_hash, papel) VALUES
-(1,  'Administrador',  'admin@helpmind.pt',              'scrypt$16384$8$1$7bf380d3203894845786a8c9c36ace63$b6777bc98a23af25f64756f55ae522a21b39d47a53e77b91906d8164741f45d1', 'admin'),
-(2,  'Rita Santos',    'rita.santos@helpmind.pt',        'scrypt$16384$8$1$a30875c84ea1ca3a7766e9745e23231f$d1e2ca3f064d6f4c9d94eb6cc99c635db951a56ba195d05ebb6884efefd06e34', 'agente'),
-(3,  'Tiago Costa',    'tiago.costa@helpmind.pt',        'scrypt$16384$8$1$33575943ede8b4f1b8d8b5081b84f783$83b13599860830dbffaf9a798f762db0b6ce1aaca8a8998cf1920eab64ff0733', 'agente'),
-(4,  'Marta Lopes',    'marta.lopes@helpmind.pt',        'scrypt$16384$8$1$0fe6f2a91984135e1db937ded14ffb3a$3f22b9af49c35deb2de7a9f28054eac371cd39920110c6ab2f2a70fc9904932b', 'agente'),
-(5,  'Nuno Ferreira',  'nuno.ferreira@helpmind.pt',      'scrypt$16384$8$1$037c506584f88c65ab3b72166bef2d79$2ea2a2d4c7692f2396667e97d7885cc3e65ac4177532cfe1152b17ba6b47a6b5', 'agente'),
-(6,  'Inês Rocha',     'ines.rocha@helpmind.pt',         'scrypt$16384$8$1$bc9493799b12b36811b48a6d4a9d07c7$a618d978a5fcf3b5688953915b4f64c28da4b020cd7aa1142aef50c05b18b321', 'agente'),
-(7,  'Pedro Alves',    'pedro.alves@helpmind.pt',        'scrypt$16384$8$1$6f818401472d58f1b0c831cd4ae40b84$4de876bf664ae440d74f1201f231f3ad3012374a4f5086524c7da6637a8c223b', 'agente'),
-(8,  'Ana Martins',    'ana.martins@alunos.helpmind.pt', 'scrypt$16384$8$1$7e4036189283c581ac9aee05102a77d1$689b1ef7e6a17549466f1101b7e639b4bd47e034bae39b3ecdae1360f47e506f', 'estudante'),
-(9,  'Bruno Dias',     'bruno.dias@alunos.helpmind.pt',  'scrypt$16384$8$1$ad8c8c742a163544fa9df8f7da4e5829$4ca5e174e1d2f9e03225bc3d83869a5654b390781245d5136c52910b986d1d70', 'estudante'),
-(10, 'Carla Sousa',    'carla.sousa@helpmind.pt',        'scrypt$16384$8$1$b6eadc40d096556fd8ce497948e4bc44$a9651d5fa5786fd77f60cd0cb78c9ad5dc7e575fdc21964b1fc3fb40629f8361', 'docente');
+(1,  'Administrador',  'admin@sinapse.pt',              'scrypt$16384$8$1$742af825379f3a377d0fbaf87ed20feb$52753743512c13795a4e0a59644b8d521232fa85103a4572ec6498163552dcd0', 'admin'),
+(2,  'Rita Santos',    'rita.santos@sinapse.pt',        'scrypt$16384$8$1$d90c67dbed5b36b4b3a9cb586cb339d0$00ec29656d4103adc825b0caac6936b3beb1492bc4631e0741da50f3ab7f1d97', 'agente'),
+(3,  'Tiago Costa',    'tiago.costa@sinapse.pt',        'scrypt$16384$8$1$90cd49301d4a8ea60fd32328c424cc32$9815935d0d5e2e5409d650de352df968558d66bcc5c15eaadba5245e34239f24', 'agente'),
+(4,  'Marta Lopes',    'marta.lopes@sinapse.pt',        'scrypt$16384$8$1$1b23797d16e8868a14faea9f4ea97f49$2dac580472e7bf497630a25ad9227b2550844c2f19a0de6a6b2ba96f7c262e79', 'agente'),
+(5,  'Nuno Ferreira',  'nuno.ferreira@sinapse.pt',      'scrypt$16384$8$1$eb177680423ed1ae9d9ffbd6a7baed77$a73c0b6d8df138f5d866fde5f657143d88fe3ef5c8df18724f4f8f91e4969269', 'agente'),
+(6,  'Inês Rocha',     'ines.rocha@sinapse.pt',         'scrypt$16384$8$1$842d5c51ffa9e651d00832036ea9f1fc$02137dfd4d0971139276faec5a80a8bbdf142bf62b6ed0252e5595ff376a8796', 'agente'),
+(7,  'Pedro Alves',    'pedro.alves@sinapse.pt',        'scrypt$16384$8$1$93bbb71304ab59120cc79842b8371026$b4f587c1e66af9d935a168eb442152f9ccd0a54ce301fe98659ac0e76651c1f8', 'agente'),
+(8,  'Ana Martins',    'ana.martins@alunos.sinapse.pt', 'scrypt$16384$8$1$cb6b3fcbe11a310459a2b805c6f35c56$efc4dff166e926fa741e5cbb607abcf36c67c5b227f29e74daed7307d1671c39', 'estudante'),
+(9,  'Bruno Dias',     'bruno.dias@alunos.sinapse.pt',  'scrypt$16384$8$1$340b2369ae3a7aee212f9e0f26eebbaf$774dce2f5041bb0214b70532644448f7b61400dc14725087ec40205315515884', 'estudante'),
+(10, 'Carla Sousa',    'carla.sousa@sinapse.pt',        'scrypt$16384$8$1$0d16ad63f0602a59c8f4d7fb1f85cb29$6f0e43d49d8953e34d22ddb58c98ef457a4378afe34ed5349a62e542af65799b', 'docente');
 
 -- Especialidade, carga máxima e horário de cada agente (restrições do CSP)
 INSERT INTO agentes (utilizador_id, departamento_id, max_tickets_ativos, hora_inicio, hora_fim) VALUES

@@ -27,7 +27,7 @@ export function Fila() {
   const cliente = useQueryClient();
   const navegar = useNavigate();
   const categorias = useCategorias();
-  const [vista, setVista] = useState<"quadro" | "lista">(() => (localStorage.getItem("hm_vista_fila") as "quadro" | "lista") || "quadro");
+  const [vista, setVista] = useState<"quadro" | "lista">(() => (localStorage.getItem("sn_vista_fila") as "quadro" | "lista") || "quadro");
   const [f, setF] = useState<Filtros>({ atribuicao: agente ? "eu" : "", departamento_id: "", urgencia: "", q: "", estado: ESTADOS_ATIVOS, ordem: "prioridade" });
   const [arrastado, setArrastado] = useState<number | null>(null);
   const [sobre, setSobre] = useState<Estado | null>(null);
@@ -47,7 +47,7 @@ export function Fila() {
   });
 
   function mudar<K extends keyof Filtros>(k: K, v: Filtros[K]) { setF((x) => ({ ...x, [k]: v })); }
-  function mudarVista(v: "quadro" | "lista") { setVista(v); try { localStorage.setItem("hm_vista_fila", v); } catch { /* ignora */ } }
+  function mudarVista(v: "quadro" | "lista") { setVista(v); try { localStorage.setItem("sn_vista_fila", v); } catch { /* ignora */ } }
 
   async function mover(id: number, estado: Estado) {
     const t = pedidos.data?.find((x) => x.id === id);
@@ -95,44 +95,44 @@ export function Fila() {
       {distribuir && <div className="caixa-sucesso" role="status">{distribuir}</div>}
 
       <form className="filtros" role="search" onSubmit={(e) => e.preventDefault()}>
-        <div className="hm-field cresce">
+        <div className="sn-field cresce">
           <label htmlFor="f-q">Pesquisar</label>
-          <input id="f-q" type="search" className="hm-input" placeholder="Assunto, descrição, nome ou n.º" value={f.q} onChange={(e) => mudar("q", e.target.value)} />
+          <input id="f-q" type="search" className="sn-input" placeholder="Assunto, descrição, nome ou n.º" value={f.q} onChange={(e) => mudar("q", e.target.value)} />
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="f-atr">Atribuição</label>
-          <select id="f-atr" className="hm-input" value={f.atribuicao} onChange={(e) => mudar("atribuicao", e.target.value)}>
+          <select id="f-atr" className="sn-input" value={f.atribuicao} onChange={(e) => mudar("atribuicao", e.target.value)}>
             {agente && <option value="eu">Atribuídos a mim</option>}
             <option value="">{agente ? "Todos os que posso ver" : "Todos"}</option>
             <option value="nenhum">Sem agente (fila)</option>
           </select>
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="f-cat">Categoria</label>
-          <select id="f-cat" className="hm-input" value={f.departamento_id} onChange={(e) => mudar("departamento_id", e.target.value)}>
+          <select id="f-cat" className="sn-input" value={f.departamento_id} onChange={(e) => mudar("departamento_id", e.target.value)}>
             <option value="">Todas</option><option value="0">Por triar</option>
             {categorias.data?.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="f-prio">Prioridade</label>
-          <select id="f-prio" className="hm-input" value={f.urgencia} onChange={(e) => mudar("urgencia", e.target.value)}>
+          <select id="f-prio" className="sn-input" value={f.urgencia} onChange={(e) => mudar("urgencia", e.target.value)}>
             <option value="">Todas</option>
             {Object.entries(PRIORIDADES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
         {vista === "lista" && (
           <>
-            <div className="hm-field">
+            <div className="sn-field">
               <label htmlFor="f-estado">Estado</label>
-              <select id="f-estado" className="hm-input" value={f.estado} onChange={(e) => mudar("estado", e.target.value)}>
+              <select id="f-estado" className="sn-input" value={f.estado} onChange={(e) => mudar("estado", e.target.value)}>
                 <option value={ESTADOS_ATIVOS}>Em curso</option><option value="">Todos</option>
                 {Object.entries(ESTADOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
-            <div className="hm-field">
+            <div className="sn-field">
               <label htmlFor="f-ordem">Ordenar por</label>
-              <select id="f-ordem" className="hm-input" value={f.ordem} onChange={(e) => mudar("ordem", e.target.value)}>
+              <select id="f-ordem" className="sn-input" value={f.ordem} onChange={(e) => mudar("ordem", e.target.value)}>
                 <option value="prioridade">Prioridade</option><option value="recentes">Mais recentes</option>
               </select>
             </div>

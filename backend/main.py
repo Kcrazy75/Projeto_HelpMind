@@ -1,4 +1,4 @@
-"""Help Mind - API (FastAPI).
+"""Sinapse - API (FastAPI).
 
 Corre em 2 instâncias (backend1 e backend2) atrás do nginx.
 Não guarda estado em memória sobre sessões (JWT), por isso qualquer
@@ -55,7 +55,7 @@ REQUERENTES = ("estudante", "docente")
 EQUIPA = ("agente", "admin")
 PAPEIS = ("estudante", "docente", "agente", "admin")
 
-app = FastAPI(title="Help Mind API")
+app = FastAPI(title="Sinapse API")
 
 
 @app.middleware("http")
@@ -1654,7 +1654,7 @@ def _controlador(caminho, metodo="GET"):
     """Pedido ao serviço controlador (o único com acesso ao Docker). Devolve None se estiver em baixo."""
     if not CONTROLADOR_URL:
         return None
-    token = hmac.new(JWT_SECRET.encode(), b"helpmind-controlador", hashlib.sha256).hexdigest()
+    token = hmac.new(JWT_SECRET.encode(), b"sinapse-controlador", hashlib.sha256).hexdigest()
     pedido = urllib.request.Request(CONTROLADOR_URL + caminho, method=metodo, data=b"" if metodo == "POST" else None,
                                     headers={"X-Controlador-Token": token})
     try:

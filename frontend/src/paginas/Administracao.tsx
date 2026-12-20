@@ -25,20 +25,20 @@ function Utilizadores() {
   const [edicao, setEdicao] = useState<EdicaoUtilizador | null>(null);
   const lista = useQuery({ queryKey: ["admin-utilizadores", q, papel], queryFn: () => api<UtilizadorAdmin[]>("/admin/utilizadores" + query({ q, papel })) });
   return (
-    <section className="hm-card pilha-pequena" aria-labelledby="t-utilizadores">
+    <section className="sn-card pilha-pequena" aria-labelledby="t-utilizadores">
       <div className="linha-entre">
         <h2 id="t-utilizadores" className="h2">Utilizadores e agentes</h2>
         <Botao variante="primary" pequeno onClick={() => setEdicao({ novo: true, papel: "estudante" })}><Plus size={16} aria-hidden="true" />Novo utilizador</Botao>
       </div>
       {edicao && <FormUtilizador x={edicao} fechar={() => setEdicao(null)} />}
       <div className="filtros">
-        <div className="hm-field cresce">
+        <div className="sn-field cresce">
           <label htmlFor="fu-q">Pesquisar</label>
-          <input id="fu-q" type="search" className="hm-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome ou email" />
+          <input id="fu-q" type="search" className="sn-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome ou email" />
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="fu-papel">Papel</label>
-          <select id="fu-papel" className="hm-input" value={papel} onChange={(e) => setPapel(e.target.value)}>
+          <select id="fu-papel" className="sn-input" value={papel} onChange={(e) => setPapel(e.target.value)}>
             <option value="">Todos</option>
             {Object.entries(PAPEIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
@@ -56,7 +56,7 @@ function Utilizadores() {
                   <td>{x.papel === "agente" && x.departamento_nome
                     ? <>{x.departamento_nome}<br /><span className="suave pequeno">{x.hora_inicio}–{x.hora_fim} · máx. {x.max_tickets_ativos}{x.disponivel ? "" : " · indisponível"}</span></>
                     : <span className="suave">–</span>}</td>
-                  <td>{x.ativo ? <span className="hm-badge hm-badge-success">Ativo</span> : <span className="hm-badge">Inativo</span>}</td>
+                  <td>{x.ativo ? <span className="sn-badge sn-badge-success">Ativo</span> : <span className="sn-badge">Inativo</span>}</td>
                   <td><Botao pequeno onClick={() => setEdicao(x)} aria-label={`Editar ${x.nome}`}>Editar</Botao></td>
                 </tr>
               ))}
@@ -125,39 +125,39 @@ function FormUtilizador({ x, fechar }: { x: EdicaoUtilizador; fechar: () => void
       <h3 id="t-form-u" className="h3">{x.novo ? "Novo utilizador" : `Editar ${x.nome}`}</h3>
       <Erro erro={erro} />
       <div className="grelha-campos">
-        <div className="hm-field"><label htmlFor="u-nome">Nome</label>
-          <input id="u-nome" className="hm-input" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} /></div>
-        <div className="hm-field"><label htmlFor="u-email">Email</label>
-          <input id="u-email" type="email" className="hm-input" value={email} onChange={(e) => setEmail(e.target.value)} disabled={!x.novo} maxLength={190} /></div>
-        <div className="hm-field"><label htmlFor="u-papel">Papel</label>
-          <select id="u-papel" className="hm-input" value={papel} onChange={(e) => setPapel(e.target.value as Papel)}>
+        <div className="sn-field"><label htmlFor="u-nome">Nome</label>
+          <input id="u-nome" className="sn-input" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} /></div>
+        <div className="sn-field"><label htmlFor="u-email">Email</label>
+          <input id="u-email" type="email" className="sn-input" value={email} onChange={(e) => setEmail(e.target.value)} disabled={!x.novo} maxLength={190} /></div>
+        <div className="sn-field"><label htmlFor="u-papel">Papel</label>
+          <select id="u-papel" className="sn-input" value={papel} onChange={(e) => setPapel(e.target.value as Papel)}>
             {Object.entries(PAPEIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select></div>
-        <div className="hm-field"><label htmlFor="u-pass">{x.novo ? "Password inicial" : "Nova password (opcional)"}</label>
-          <input id="u-pass" type="password" className="hm-input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" aria-describedby="u-pass-ajuda" />
-          <span id="u-pass-ajuda" className="hm-help">Pelo menos 8 caracteres.{x.novo ? " Transmita-a à pessoa por um canal seguro." : ""}</span></div>
+        <div className="sn-field"><label htmlFor="u-pass">{x.novo ? "Password inicial" : "Nova password (opcional)"}</label>
+          <input id="u-pass" type="password" className="sn-input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" aria-describedby="u-pass-ajuda" />
+          <span id="u-pass-ajuda" className="sn-help">Pelo menos 8 caracteres.{x.novo ? " Transmita-a à pessoa por um canal seguro." : ""}</span></div>
       </div>
       {agente && (
         <fieldset className="campos-agente">
           <legend>Dados de agente de apoio</legend>
           <div className="grelha-campos">
-            <div className="hm-field"><label htmlFor="u-cat">Categoria</label>
-              <select id="u-cat" className="hm-input" value={dep} onChange={(e) => setDep(e.target.value)}>
+            <div className="sn-field"><label htmlFor="u-cat">Categoria</label>
+              <select id="u-cat" className="sn-input" value={dep} onChange={(e) => setDep(e.target.value)}>
                 {cats.data?.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select></div>
-            <div className="hm-field"><label htmlFor="u-max">Carga máxima</label>
-              <input id="u-max" type="number" min={1} max={50} className="hm-input" value={max} onChange={(e) => setMax(e.target.value)} /></div>
-            <div className="hm-field"><label htmlFor="u-ini">Início do turno</label>
-              <input id="u-ini" type="time" className="hm-input" value={inicio} onChange={(e) => setInicio(e.target.value)} /></div>
-            <div className="hm-field"><label htmlFor="u-fim">Fim do turno</label>
-              <input id="u-fim" type="time" className="hm-input" value={fim} onChange={(e) => setFim(e.target.value)} /></div>
+            <div className="sn-field"><label htmlFor="u-max">Carga máxima</label>
+              <input id="u-max" type="number" min={1} max={50} className="sn-input" value={max} onChange={(e) => setMax(e.target.value)} /></div>
+            <div className="sn-field"><label htmlFor="u-ini">Início do turno</label>
+              <input id="u-ini" type="time" className="sn-input" value={inicio} onChange={(e) => setInicio(e.target.value)} /></div>
+            <div className="sn-field"><label htmlFor="u-fim">Fim do turno</label>
+              <input id="u-fim" type="time" className="sn-input" value={fim} onChange={(e) => setFim(e.target.value)} /></div>
           </div>
           <label className="caixa"><input type="checkbox" checked={disponivel} onChange={(e) => setDisponivel(e.target.checked)} /> Disponível para atribuição</label>
         </fieldset>
       )}
       {!x.novo && (
         <label className="caixa"><input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} /> Conta ativa
-          <span className="hm-help"> · Uma conta inativa não consegue entrar. Os pedidos em curso de um agente desativado voltam à fila.</span></label>
+          <span className="sn-help"> · Uma conta inativa não consegue entrar. Os pedidos em curso de um agente desativado voltam à fila.</span></label>
       )}
       <div className="botoes">
         <Botao variante="primary" type="submit" ocupado={ocupado} textoOcupado="A guardar…">{x.novo ? "Criar utilizador" : "Guardar"}</Botao>
@@ -186,7 +186,7 @@ function Categorias() {
   }
 
   return (
-    <section className="hm-card pilha-pequena" aria-labelledby="t-categorias">
+    <section className="sn-card pilha-pequena" aria-labelledby="t-categorias">
       <div className="linha-entre">
         <h2 id="t-categorias" className="h2">Categorias</h2>
         <Botao variante="primary" pequeno onClick={() => setEdicao({ novo: true })}><Plus size={16} aria-hidden="true" />Nova categoria</Botao>
@@ -203,7 +203,7 @@ function Categorias() {
                   <td className="mono">{c.codigo}</td>
                   <td><strong>{c.nome}</strong><br /><span className="suave pequeno">{c.descricao}</span></td>
                   <td>{c.tickets}</td><td>{c.agentes}</td>
-                  <td>{c.ativo ? <span className="hm-badge hm-badge-success">Ativa</span> : <span className="hm-badge">Inativa</span>}</td>
+                  <td>{c.ativo ? <span className="sn-badge sn-badge-success">Ativa</span> : <span className="sn-badge">Inativa</span>}</td>
                   <td><span className="botoes">
                     <Botao pequeno onClick={() => setEdicao(c)} aria-label={`Editar ${c.nome}`}>Editar</Botao>
                     <Botao pequeno variante="ghost" onClick={() => alternar(c)}>{c.ativo ? "Desativar" : "Ativar"}</Botao>
@@ -252,13 +252,13 @@ function FormCategoria({ c, fechar }: { c: Partial<Categoria> & { novo?: boolean
       <h3 className="h3">{c.novo ? "Nova categoria" : `Editar ${c.nome}`}</h3>
       <Erro erro={erro} />
       <div className="grelha-campos">
-        <div className="hm-field"><label htmlFor="c-cod">Código</label>
-          <input id="c-cod" className="hm-input" value={codigo} onChange={(e) => setCodigo(e.target.value)} disabled={!c.novo} maxLength={10} aria-describedby="c-cod-ajuda" />
-          <span id="c-cod-ajuda" className="hm-help">2 a 10 letras ou números (ex.: BIB).</span></div>
-        <div className="hm-field"><label htmlFor="c-nome">Nome</label>
-          <input id="c-nome" className="hm-input" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={100} /></div>
-        <div className="hm-field"><label htmlFor="c-desc">Descrição</label>
-          <input id="c-desc" className="hm-input" value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={255} /></div>
+        <div className="sn-field"><label htmlFor="c-cod">Código</label>
+          <input id="c-cod" className="sn-input" value={codigo} onChange={(e) => setCodigo(e.target.value)} disabled={!c.novo} maxLength={10} aria-describedby="c-cod-ajuda" />
+          <span id="c-cod-ajuda" className="sn-help">2 a 10 letras ou números (ex.: BIB).</span></div>
+        <div className="sn-field"><label htmlFor="c-nome">Nome</label>
+          <input id="c-nome" className="sn-input" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={100} /></div>
+        <div className="sn-field"><label htmlFor="c-desc">Descrição</label>
+          <input id="c-desc" className="sn-input" value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={255} /></div>
       </div>
       <div className="botoes">
         <Botao variante="primary" type="submit" ocupado={ocupado} textoOcupado="A guardar…">{c.novo ? "Criar categoria" : "Guardar"}</Botao>

@@ -53,10 +53,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Backend
-        run: docker build -t helpmind-backend ./backend
+        run: docker build -t sinapse-backend ./backend
       - name: Serviço de IA (treina e avalia o modelo durante o build)
-        run: docker build -t helpmind-ai ./ai-service
+        run: docker build -t sinapse-ai ./ai-service
       - name: Frontend
-        run: docker build -t helpmind-frontend ./frontend
+        run: docker build -t sinapse-frontend ./frontend
       - name: Controlador
-        run: docker build -t helpmind-controlador ./controlador
+        run: docker build -t sinapse-controlador ./controlador

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Help Mind - Estrutura da base de dados (MySQL 8)
+-- Sinapse - Estrutura da base de dados (MySQL 8)
 -- Corre uma única vez, quando a db1 (primária) é criada do zero.
 -- A db2 (réplica) recebe estas tabelas por replicação.
 -- =====================================================================

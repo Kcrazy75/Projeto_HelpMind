@@ -1,4 +1,4 @@
-"""Help Mind - servico de IA (corre em 2 instancias: ai1 e ai2).
+"""Sinapse - servico de IA (corre em 2 instancias: ai1 e ai2).
 
 POST /triar     Classifica um pedido (ML) e procura uma resposta na base de conhecimento.
 POST /atribuir  Atribui tickets a agentes resolvendo um CSP.
@@ -26,7 +26,7 @@ INSTANCIA = os.getenv("INSTANCIA", "?")
 LIMIAR_SIMILARIDADE = float(os.getenv("LIMIAR_SIMILARIDADE", "0.25"))
 FUSO = ZoneInfo(os.getenv("FUSO_HORARIO", "Europe/Lisbon"))
 
-app = FastAPI(title="Help Mind - Servico de IA")
+app = FastAPI(title="Sinapse - Servico de IA")
 classificador = Classificador()
 base = BaseConhecimento(urls=urls_da_bd())
 METRICAS = json.loads((PASTA_MODELO / "metricas.json").read_text(encoding="utf-8"))

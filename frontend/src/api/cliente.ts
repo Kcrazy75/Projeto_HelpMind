@@ -1,7 +1,7 @@
 /* Cliente da API: todas as chamadas vão para /api/..., que o nginx reparte pelos 2 backends. */
 
-const CHAVE_TOKEN = "hm_token";
-const CHAVE_UTILIZADOR = "hm_utilizador";
+const CHAVE_TOKEN = "sn_token";
+const CHAVE_UTILIZADOR = "sn_utilizador";
 
 let token: string | null = null;
 try {

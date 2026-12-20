@@ -37,15 +37,15 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
         {avisos.map((a) => {
           const Icone = a.tom === "erro" ? AlertTriangle : a.tom === "sucesso" ? CheckCircle2 : MessageSquare;
           return (
-            <div key={a.id} className="hm-toast" data-new="" data-tom={a.tom} role={a.tom === "erro" ? "alert" : "status"}
+            <div key={a.id} className="sn-toast" data-new="" data-tom={a.tom} role={a.tom === "erro" ? "alert" : "status"}
                  onMouseEnter={() => window.clearTimeout(temporizadores.current.get(a.id))}
                  onMouseLeave={() => a.tom !== "erro" && agendar(a.id)}>
-              <span className="hm-toast-icon"><Icone size={16} aria-hidden="true" /></span>
+              <span className="sn-toast-icon"><Icone size={16} aria-hidden="true" /></span>
               <div>
-                <p className="hm-toast-title">{a.ligacao ? <Link to={a.ligacao} onClick={() => fechar(a.id)}>{a.titulo}</Link> : a.titulo}</p>
-                {a.texto && <p className="hm-toast-text">{a.texto}</p>}
+                <p className="sn-toast-title">{a.ligacao ? <Link to={a.ligacao} onClick={() => fechar(a.id)}>{a.titulo}</Link> : a.titulo}</p>
+                {a.texto && <p className="sn-toast-text">{a.texto}</p>}
               </div>
-              <button className="hm-toast-close" aria-label="Fechar aviso" onClick={() => fechar(a.id)}>
+              <button className="sn-toast-close" aria-label="Fechar aviso" onClick={() => fechar(a.id)}>
                 <X size={16} aria-hidden="true" />
               </button>
             </div>

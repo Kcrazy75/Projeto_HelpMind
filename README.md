@@ -1,5 +1,5 @@
-# Help Mind
-O Help Mind e uma plataforma de suporte e helpdesk concetualizada para ambientes de ensino superior. O projeto visa modernizar a gestao de atendimento a estudantes, docentes e colaboradores, combinando a eficiencia da Inteligencia Artificial (IA) na resolucao autonoma de pedidos com uma arquitetura distribuida e tolerancia a faltas.
+# Sinapse
+O Sinapse e uma plataforma de suporte e helpdesk concetualizada para ambientes de ensino superior. O projeto visa modernizar a gestao de atendimento a estudantes, docentes e colaboradores, combinando a eficiencia da Inteligencia Artificial (IA) na resolucao autonoma de pedidos com uma arquitetura distribuida e tolerancia a faltas.
 
 ## Executar
 Requisitos: Docker Desktop (com o Docker Compose) e Git.
@@ -12,7 +12,7 @@ Requisitos: Docker Desktop (com o Docker Compose) e Git.
    ```bash
    sh certs/gerar-certificados.sh
    ```
-   Para o browser confiar no certificado, instala a autoridade de certificação do HelpMind no Windows (só uma vez) e reinicia o browser:
+   Para o browser confiar no certificado, instala a autoridade de certificação do Sinapse no Windows (só uma vez) e reinicia o browser:
    ```bash
    certutil -user -addstore Root certs/ca.crt
    ```
@@ -49,15 +49,15 @@ cd ../frontend && npm ci && npm run build      # verifica os tipos (TypeScript) 
 Com o sistema a correr no Docker, `cd frontend && npm install && npm run dev` abre o site em `http://localhost:5173` com recarregamento automático; os pedidos a `/api` vão para `https://localhost`.
 
 ### Contas de demonstração
-Todas usam a password `HelpMind2026!`. Os nomes e os pedidos são fictícios.
+Todas usam a password `Sinapse2026!`. Os nomes e os pedidos são fictícios.
 
 | Email , Papel | Descricao |
-| `ana.martins@alunos.helpmind.pt`, `bruno.dias@alunos.helpmind.pt` | Estudante |
-| `carla.sousa@helpmind.pt` | Docente |
-| `rita.santos@helpmind.pt`, `tiago.costa@helpmind.pt` | Agente: Serviços Informáticos |
-| `marta.lopes@helpmind.pt`, `nuno.ferreira@helpmind.pt` | Agente: Financeiro |
-| `ines.rocha@helpmind.pt`, `pedro.alves@helpmind.pt` | Agente: Serviços Académicos |
-| `admin@helpmind.pt` | Administrador |
+| `ana.martins@alunos.sinapse.pt`, `bruno.dias@alunos.sinapse.pt` | Estudante |
+| `carla.sousa@sinapse.pt` | Docente |
+| `rita.santos@sinapse.pt`, `tiago.costa@sinapse.pt` | Agente: Serviços Informáticos |
+| `marta.lopes@sinapse.pt`, `nuno.ferreira@sinapse.pt` | Agente: Financeiro |
+| `ines.rocha@sinapse.pt`, `pedro.alves@sinapse.pt` | Agente: Serviços Académicos |
+| `admin@sinapse.pt` | Administrador |
 
 ## Funcionalidades
 

@@ -1,4 +1,4 @@
-# Servico de IA do Help Mind
+# Servico de IA do Sinapse
 
 Microservico Python (FastAPI) que corre em **2 instancias** (`ai1` e `ai2`). Junta tres tecnicas, duas delas dos topicos lecionados na UC de Inteligencia Artificial:
 

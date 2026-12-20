@@ -1,5 +1,5 @@
 -- =====================================================================
--- Help Mind - Base de conhecimento: 47 artigos adicionais
+-- Sinapse - Base de conhecimento: 47 artigos adicionais
 -- Respostas às dúvidas mais frequentes, para a IA responder sozinha
 -- (procedimentos genéricos de uma instituição fictícia: validar com os
 -- serviços reais antes de usar em produção).
@@ -26,7 +26,7 @@ FROM (
         'dois fatores, 2fa, autenticação, código, telemóvel novo, perdi o telemóvel, authenticator, verificação'
     
     UNION ALL SELECT 'IT', 'Configurar o Wi-Fi EE-Students no iPhone e no Android',
-        'iPhone: escolha a rede EE-Students, introduza o email institucional completo e a password do portal, e aceite o certificado quando aparecer. Android: escolha EE-Students, método EAP PEAP, autenticação de fase 2 MSCHAPV2, certificado de CA "Utilizar certificados do sistema", domínio helpmind.pt, identidade = email institucional completo. Se já tinha a rede guardada com uma password antiga, esqueça a rede e volte a ligar.',
+        'iPhone: escolha a rede EE-Students, introduza o email institucional completo e a password do portal, e aceite o certificado quando aparecer. Android: escolha EE-Students, método EAP PEAP, autenticação de fase 2 MSCHAPV2, certificado de CA "Utilizar certificados do sistema", domínio sinapse.pt, identidade = email institucional completo. Se já tinha a rede guardada com uma password antiga, esqueça a rede e volte a ligar.',
         'wifi, wi-fi, ee-students, iphone, android, telemóvel, configurar, certificado, rede, não aceita a password'
     
     UNION ALL SELECT 'IT', 'Email institucional no telemóvel (Outlook)',

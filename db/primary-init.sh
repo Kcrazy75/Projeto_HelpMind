@@ -17,6 +17,6 @@ FLUSH PRIVILEGES;
 EOSQL
 
 for ficheiro in /schema/*.sql; do
-    echo "Help Mind: a executar ${ficheiro}"
+    echo "Sinapse: a executar ${ficheiro}"
     mysql --default-character-set=utf8mb4 -uroot -p"${MYSQL_ROOT_PASSWORD}" "${DB_NAME}" < "${ficheiro}"
 done

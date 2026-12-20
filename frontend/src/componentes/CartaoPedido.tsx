@@ -13,16 +13,16 @@ export function CartaoPedido({ t, equipa = false }: { t: Ticket; equipa?: boolea
   ].filter(Boolean).join(" · ");
   const porSi = !equipa && t.estado === "a_aguardar";
   return (
-    <Link to={`/pedidos/${t.id}`} className="hm-ticket" data-unread={porSi ? "" : undefined}>
+    <Link to={`/pedidos/${t.id}`} className="sn-ticket" data-unread={porSi ? "" : undefined}>
       <div>
-        <span className="hm-ticket-id">#{t.id}</span>
-        <p className="hm-ticket-subject">{t.assunto}</p>
+        <span className="sn-ticket-id">#{t.id}</span>
+        <p className="sn-ticket-subject">{t.assunto}</p>
       </div>
-      <div className="hm-ticket-badges">
+      <div className="sn-ticket-badges">
         <EstadoBadge estado={t.estado} requerente={!equipa} />
         <PrioridadeBadge urgencia={t.urgencia} curta />
       </div>
-      <div className="hm-ticket-meta">{meta}</div>
+      <div className="sn-ticket-meta">{meta}</div>
     </Link>
   );
 }

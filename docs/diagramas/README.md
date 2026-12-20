@@ -1,4 +1,4 @@
-# Diagramas UML do Help Mind
+# Diagramas UML do Sinapse
 
 Cada diagrama existe em três formatos:
 - `.mmd`: o código Mermaid, que é a fonte. Edita-se como texto e pré-visualiza-se no VS Code (extensão "Markdown Preview Mermaid Support") ou em https://mermaid.live.
