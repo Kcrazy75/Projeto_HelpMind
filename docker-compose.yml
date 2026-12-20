@@ -1,3 +1,6 @@
+# Nome do projeto Docker (containers, rede e volumes começam por «sinapse»)
+name: sinapse
+
 services:
   # ---------- Load balancers (2 instancias) ----------
   nginx1:
@@ -25,13 +28,13 @@ services:
   # docker compose up -d --build frontend1 frontend2
   frontend1:
     build: ./frontend
-    image: helpmind-frontend:latest
+    image: sinapse-frontend:latest
     environment:
       - FRONTEND_ID=1
 
   frontend2:
     build: ./frontend
-    image: helpmind-frontend:latest
+    image: sinapse-frontend:latest
     environment:
       - FRONTEND_ID=2
 
@@ -67,7 +70,7 @@ services:
   # ---------- Servico de IA (2 instancias) ----------
   ai1:
     build: ./ai-service
-    image: helpmind-ai:latest
+    image: sinapse-ai:latest
     environment:
       INSTANCIA: "1"
       DB_PRIMARY_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}?charset=utf8mb4
@@ -79,7 +82,7 @@ services:
 
   ai2:
     build: ./ai-service
-    image: helpmind-ai:latest
+    image: sinapse-ai:latest
     environment:
       INSTANCIA: "2"
       DB_PRIMARY_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@db1:3306/${DB_NAME}?charset=utf8mb4

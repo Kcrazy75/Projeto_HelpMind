@@ -79,13 +79,13 @@ function LayoutRequerente({ children, paleta }: { children: ReactNode; paleta: R
       <a className="saltar" href="#conteudo">Saltar para o conteúdo</a>
       <header className="topo">
         <div className="topo-interior">
-          <Link to="/pedidos" className="marca"><img src="/helpmind-logo.svg" alt="HelpMind" width="155" height="32" /></Link>
+          <Link to="/pedidos" className="marca"><img src="/sinapse-logo.svg" alt="Sinapse" width="117" height="32" /></Link>
           <nav aria-label="Principal" className="topo-menu">
             <NavLink to="/pedidos" end>Os meus pedidos</NavLink>
             <NavLink to="/conhecimento">Base de conhecimento</NavLink>
           </nav>
           <BotaoProcurar abrir={paleta.abrir} />
-          <Link to="/novo" className="hm-btn hm-btn-primary hm-btn-sm"><Plus size={16} aria-hidden="true" />Novo pedido</Link>
+          <Link to="/novo" className="sn-btn sn-btn-primary sn-btn-sm"><Plus size={16} aria-hidden="true" />Novo pedido</Link>
           <Sino />
           <Conta />
         </div>
@@ -114,7 +114,7 @@ function LayoutEquipa({ children, paleta }: { children: ReactNode; paleta: Retur
       <aside className={`lateral${menu ? " aberta" : ""}`}>
         <div className="lateral-topo">
           <Link to={eu.papel === "admin" ? "/painel" : "/fila"} className="marca">
-            <img src="/helpmind-logo-inverse.svg" alt="HelpMind" width="150" height="31" />
+            <img src="/sinapse-logo-inverse.svg" alt="Sinapse" width="114" height="31" />
           </Link>
           <button className="botao-icone sobre-escuro so-telemovel" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
             <Menu size={20} aria-hidden="true" />

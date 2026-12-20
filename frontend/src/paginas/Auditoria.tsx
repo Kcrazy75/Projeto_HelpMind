@@ -32,20 +32,20 @@ export function Auditoria() {
       <Cabecalho antes="Registo de segurança: entradas, pedidos e administração" titulo="Auditoria"
                  acoes={<Botao onClick={exportar} ocupado={aExportar} textoOcupado="A exportar…"><Download size={16} aria-hidden="true" />Exportar CSV</Botao>} />
       <div className="filtros">
-        <div className="hm-field cresce">
+        <div className="sn-field cresce">
           <label htmlFor="a-q">Pesquisar</label>
-          <input id="a-q" type="search" className="hm-input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Utilizador, detalhe ou IP" />
+          <input id="a-q" type="search" className="sn-input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Utilizador, detalhe ou IP" />
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="a-acao">Ação</label>
-          <select id="a-acao" className="hm-input" value={acao} onChange={(e) => setAcao(e.target.value)}>
+          <select id="a-acao" className="sn-input" value={acao} onChange={(e) => setAcao(e.target.value)}>
             <option value="">Todas</option>
             {acoes.data?.map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
         </div>
       </div>
       {registos.isLoading ? <Carregar /> : registos.isError ? <Erro erro={registos.error} /> : (
-        <section className="hm-card">
+        <section className="sn-card">
           <p className="suave pequeno">{registos.data!.length} registos mais recentes (até 300). A coluna Backend mostra que instância registou cada operação.</p>
           <div className="tabela-scroll">
             <table className="tabela">

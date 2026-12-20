@@ -50,7 +50,7 @@ export function App() {
 
   useEffect(() => {
     const titulo = TITULOS[local.pathname] || (local.pathname.startsWith("/pedidos/") ? "Pedido" : "");
-    document.title = titulo ? `${titulo} · HelpMind` : "HelpMind";
+    document.title = titulo ? `${titulo} · Sinapse` : "Sinapse";
     document.getElementById("conteudo")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [local.pathname]);

@@ -45,7 +45,7 @@ export function MeusPedidos() {
   return (
     <div className="pagina">
       <Cabecalho antes={`${cumprimento()}, ${primeiroNome}`} titulo="Os meus pedidos"
-                 acoes={<Link to="/novo" className="hm-btn hm-btn-primary"><Plus size={18} aria-hidden="true" />Novo pedido</Link>} />
+                 acoes={<Link to="/novo" className="sn-btn sn-btn-primary"><Plus size={18} aria-hidden="true" />Novo pedido</Link>} />
 
       <div className="filtros-pilula" role="group" aria-label="Filtrar pedidos por estado">
         {FILTROS.map(([valor, nome]) => (
@@ -54,7 +54,7 @@ export function MeusPedidos() {
           </button>
         ))}
         <label className="sr-only" htmlFor="q-meus">Pesquisar nos meus pedidos</label>
-        <input id="q-meus" type="search" className="hm-input pesquisa-pequena" placeholder="Pesquisar assunto ou n.º"
+        <input id="q-meus" type="search" className="sn-input pesquisa-pequena" placeholder="Pesquisar assunto ou n.º"
                value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
@@ -64,7 +64,7 @@ export function MeusPedidos() {
             lista.data!.length ? lista.data!.map((t) => <CartaoPedido key={t.id} t={t} />) : (
               <Vazio>
                 <p>{q || estado !== ESTADOS_ATIVOS ? "Nenhum pedido corresponde ao filtro." : "Não tem pedidos em curso."}</p>
-                <Link to="/novo" className="hm-btn hm-btn-primary">Fazer um pedido</Link>
+                <Link to="/novo" className="sn-btn sn-btn-primary">Fazer um pedido</Link>
               </Vazio>
             )}
         </section>
@@ -80,7 +80,7 @@ export function MeusPedidos() {
             </form>
           </section>
           {!!populares.data?.length && (
-            <section className="hm-card cartao-compacto">
+            <section className="sn-card cartao-compacto">
               <h2 className="h3">Mais procurados</h2>
               <ul className="lista-ligacoes">
                 {populares.data.map((a) => <li key={a.id}><Link to={`/conhecimento?artigo=${a.id}`}>{a.titulo}</Link></li>)}

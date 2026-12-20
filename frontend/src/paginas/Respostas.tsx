@@ -36,10 +36,10 @@ export function Respostas() {
       {respostas.isLoading ? <Carregar /> : respostas.isError ? <Erro erro={respostas.error} /> : respostas.data!.length ? (
         <div className="grelha-cartoes">
           {respostas.data!.map((r) => (
-            <article key={r.id} className="hm-card resposta">
+            <article key={r.id} className="sn-card resposta">
               <div className="linha-entre">
                 <h2 className="h3">{r.titulo}</h2>
-                <span className="hm-badge">{r.departamento_nome || "Todas as categorias"}</span>
+                <span className="sn-badge">{r.departamento_nome || "Todas as categorias"}</span>
               </div>
               <p className="mensagem-texto">{r.conteudo}</p>
               <div className="linha-entre">
@@ -88,25 +88,25 @@ function Formulario({ r, fechar }: { r: Partial<RespostaModelo>; fechar: () => v
   }
 
   return (
-    <form className="hm-card editor" onSubmit={guardar} noValidate>
+    <form className="sn-card editor" onSubmit={guardar} noValidate>
       <h2 className="h2">{r.id ? `Editar «${r.titulo}»` : "Nova resposta-modelo"}</h2>
       <Erro erro={erro} />
       <div className="linha-campos">
-        <div className="hm-field cresce">
+        <div className="sn-field cresce">
           <label htmlFor="rm-titulo">Título</label>
-          <input id="rm-titulo" className="hm-input" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} />
+          <input id="rm-titulo" className="sn-input" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} />
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="rm-dep">Categoria</label>
-          <select id="rm-dep" className="hm-input" value={dep} onChange={(e) => setDep(e.target.value)}>
+          <select id="rm-dep" className="sn-input" value={dep} onChange={(e) => setDep(e.target.value)}>
             <option value="">Todas</option>
             {categorias.data?.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
         </div>
       </div>
-      <div className="hm-field">
+      <div className="sn-field">
         <label htmlFor="rm-texto">Texto</label>
-        <textarea id="rm-texto" className="hm-input" rows={5} value={conteudo} onChange={(e) => setConteudo(e.target.value)} maxLength={5000} />
+        <textarea id="rm-texto" className="sn-input" rows={5} value={conteudo} onChange={(e) => setConteudo(e.target.value)} maxLength={5000} />
       </div>
       <div className="botoes">
         <Botao variante="primary" type="submit" ocupado={ocupado} textoOcupado="A guardar…">Guardar</Botao>

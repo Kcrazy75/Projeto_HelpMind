@@ -19,7 +19,7 @@ interface EstadoSistema {
 }
 type Acao = "ligar" | "desligar" | "pausar" | "retomar";
 
-const META_FRONTEND = document.querySelector('meta[name="hm-frontend"]')?.getAttribute("content") || "";
+const META_FRONTEND = document.querySelector('meta[name="sn-frontend"]')?.getAttribute("content") || "";
 const FRONTEND_ID = /^\d+$/.test(META_FRONTEND) ? META_FRONTEND : "?";   // "?" se o nginx não substituiu o número
 const NGINX_ATUAL = window.location.port === "8443" ? "nginx2" : "nginx1";
 
@@ -147,7 +147,7 @@ export function Sistema() {
           {estado.data!.controlador !== "ok" && (
             <div className="alerta" role="status"><strong>Controlador dos containers indisponível.</strong> O diagrama mostra só o que a API consegue verificar, e os botões de ligar e desligar estão escondidos.</div>
           )}
-          <section className="hm-card arquitetura" aria-label="Diagrama da arquitetura, de cima para baixo">
+          <section className="sn-card arquitetura" aria-label="Diagrama da arquitetura, de cima para baixo">
             <div className="arq-utilizador">
               <article className="peca peca-browser peca-servir">
                 <div className="peca-topo"><strong>Este browser</strong>
@@ -155,7 +155,7 @@ export function Sistema() {
                 <p className="peca-papel">Estudantes, docentes, agentes e administradores · <span className="mono">{window.location.host}</span></p>
               </article>
             </div>
-            <Ligacao texto="HTTPS (TLS 1.2/1.3) · certificado HelpMind CA" className="ligacao-centro" />
+            <Ligacao texto="HTTPS (TLS 1.2/1.3) · certificado Sinapse CA" className="ligacao-centro" />
             <Zona camada="lb" titulo="Load balancers" subtitulo="nginx · terminação HTTPS">
               <Peca servico="nginx1" /><Peca servico="nginx2" />
             </Zona>
@@ -197,7 +197,7 @@ export function Sistema() {
           </section>
 
           <div className="duas-iguais">
-            <section className="hm-card">
+            <section className="sn-card">
               <h2 className="h3">Repartição da carga</h2>
               <p className="suave pequeno">Últimos {historico.length} pedidos desta página à API, por instância (o nginx alterna entre as duas).</p>
               <div className="barras">

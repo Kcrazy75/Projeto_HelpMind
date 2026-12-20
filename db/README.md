@@ -1,4 +1,4 @@
-# Base de dados do Help Mind
+# Base de dados do Sinapse
 
 MySQL 8 com replicação primária → réplica (GTID).
 
@@ -118,15 +118,15 @@ stateDiagram-v2
 A equipa pode ainda fechar um pedido em qualquer estado. Cada mudança de estado, categoria, prioridade ou responsável fica registada no histórico do pedido (mensagem do tipo `sistema`) e na tabela `auditoria`.
 
 ## Contas de demonstração
-Todas com a password `HelpMind2026!` (só no protótipo).
+Todas com a password `Sinapse2026!` (só no protótipo).
 
 | Email | Papel |
-| admin@helpmind.pt | Administrador |
-| rita.santos@helpmind.pt, tiago.costa@helpmind.pt | Agentes de IT |
-| marta.lopes@helpmind.pt, nuno.ferreira@helpmind.pt | Agentes do Financeiro |
-| ines.rocha@helpmind.pt, pedro.alves@helpmind.pt | Agentes dos Serviços Académicos |
-| ana.martins@alunos.helpmind.pt, bruno.dias@alunos.helpmind.pt | Estudantes |
-| carla.sousa@helpmind.pt | Docente |
+| admin@sinapse.pt | Administrador |
+| rita.santos@sinapse.pt, tiago.costa@sinapse.pt | Agentes de IT |
+| marta.lopes@sinapse.pt, nuno.ferreira@sinapse.pt | Agentes do Financeiro |
+| ines.rocha@sinapse.pt, pedro.alves@sinapse.pt | Agentes dos Serviços Académicos |
+| ana.martins@alunos.sinapse.pt, bruno.dias@alunos.sinapse.pt | Estudantes |
+| carla.sousa@sinapse.pt | Docente |
 
 Os 10 pedidos de exemplo cobrem todos os estados e incluem notas internas. Todos os nomes e dados são fictícios.
 

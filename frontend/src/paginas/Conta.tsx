@@ -137,43 +137,43 @@ function Perfil({ c }: { c: Conta }) {
   }
 
   return (
-    <section className="hm-card pilha-pequena" aria-labelledby="t-perfil">
+    <section className="sn-card pilha-pequena" aria-labelledby="t-perfil">
       <h2 id="t-perfil" className="h2">Perfil</h2>
       <div className="conta-foto">
         <Avatar nome={c.nome} uid={c.id} tamanho={96} />
         <div className="pilha-mini">
-          <p className="conta-quem"><strong>{c.nome}</strong><span className="hm-badge hm-badge-brand">{PAPEIS[c.papel]}</span></p>
+          <p className="conta-quem"><strong>{c.nome}</strong><span className="sn-badge sn-badge-brand">{PAPEIS[c.papel]}</span></p>
           <div className="botoes">
             <Botao pequeno ocupado={aEnviarFoto} onClick={() => ficheiro.current?.click()}>
               <Camera size={16} aria-hidden="true" />{c.tem_foto ? "Mudar foto" : "Adicionar foto"}
             </Botao>
             {c.tem_foto && <Botao pequeno variante="ghost" ocupado={aEnviarFoto} onClick={removerFoto}><Trash2 size={16} aria-hidden="true" />Remover</Botao>}
           </div>
-          <p className="hm-help">PNG, JPEG ou WebP, até 2 MB. A imagem é cortada ao centro em quadrado.</p>
+          <p className="sn-help">PNG, JPEG ou WebP, até 2 MB. A imagem é cortada ao centro em quadrado.</p>
           <input ref={ficheiro} type="file" accept="image/png,image/jpeg,image/webp" hidden
                  onChange={(e) => escolherFoto(e.target.files?.[0])} />
         </div>
       </div>
 
       <form className="pilha-pequena" onSubmit={guardar} noValidate>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="c-nome">Nome</label>
-          <input id="c-nome" className="hm-input" value={nome} onChange={(e) => setNome(e.target.value)}
+          <input id="c-nome" className="sn-input" value={nome} onChange={(e) => setNome(e.target.value)}
                  autoComplete="name" required minLength={2} maxLength={120} />
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="c-email">Email institucional</label>
-          <input id="c-email" className="hm-input" value={c.email} readOnly aria-describedby="c-email-ajuda" />
-          <p id="c-email-ajuda" className="hm-help">É o email de entrada no HelpMind. Para o mudar, fale com o administrador.</p>
+          <input id="c-email" className="sn-input" value={c.email} readOnly aria-describedby="c-email-ajuda" />
+          <p id="c-email-ajuda" className="sn-help">É o email de entrada no Sinapse. Para o mudar, fale com o administrador.</p>
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="c-tel">Telefone <span className="suave">(opcional)</span></label>
-          <input id="c-tel" className="hm-input" type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)}
+          <input id="c-tel" className="sn-input" type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)}
                  autoComplete="tel" inputMode="tel" maxLength={30} placeholder="+351 912 345 678" />
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="c-morada">Morada <span className="suave">(opcional)</span></label>
-          <textarea id="c-morada" className="hm-input textarea-curta" rows={2} value={morada} onChange={(e) => setMorada(e.target.value)}
+          <textarea id="c-morada" className="sn-input textarea-curta" rows={2} value={morada} onChange={(e) => setMorada(e.target.value)}
                     autoComplete="street-address" maxLength={255} />
         </div>
         <Erro erro={erro} />
@@ -208,7 +208,7 @@ function Avisos({ c }: { c: Conta }) {
   }
 
   return (
-    <section className="hm-card pilha-pequena" aria-labelledby="t-avisos">
+    <section className="sn-card pilha-pequena" aria-labelledby="t-avisos">
       <div>
         <h2 id="t-avisos" className="h2">Avisos</h2>
         <p className="suave">Escolha o que aparece no sino e no canto do ecrã. Guarda-se logo.</p>
@@ -255,23 +255,23 @@ function Password() {
   }
 
   return (
-    <section className="hm-card" aria-labelledby="t-password">
+    <section className="sn-card" aria-labelledby="t-password">
       <form className="pilha-pequena" onSubmit={enviar} noValidate>
         <h2 id="t-password" className="h2">Password</h2>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="p-atual">Password atual</label>
-          <input id="p-atual" className="hm-input" type="password" value={atual} onChange={(e) => setAtual(e.target.value)}
+          <input id="p-atual" className="sn-input" type="password" value={atual} onChange={(e) => setAtual(e.target.value)}
                  autoComplete="current-password" required />
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="p-nova">Nova password</label>
-          <input id="p-nova" className="hm-input" type="password" value={nova} onChange={(e) => setNova(e.target.value)}
+          <input id="p-nova" className="sn-input" type="password" value={nova} onChange={(e) => setNova(e.target.value)}
                  autoComplete="new-password" minLength={8} required aria-describedby="p-nova-ajuda" />
-          <p id="p-nova-ajuda" className="hm-help">Pelo menos 8 caracteres.</p>
+          <p id="p-nova-ajuda" className="sn-help">Pelo menos 8 caracteres.</p>
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="p-repetir">Repetir a nova password</label>
-          <input id="p-repetir" className="hm-input" type="password" value={repetir} onChange={(e) => setRepetir(e.target.value)}
+          <input id="p-repetir" className="sn-input" type="password" value={repetir} onChange={(e) => setRepetir(e.target.value)}
                  autoComplete="new-password" required />
         </div>
         <Erro erro={erro} />

@@ -7,11 +7,11 @@ import { paginaInicial } from "../App";
 import { Botao, Erro } from "../componentes/ui";
 
 const DEMO = [
-  ["ana.martins@alunos.helpmind.pt", "estudante"],
-  ["carla.sousa@helpmind.pt", "docente"],
-  ["rita.santos@helpmind.pt", "agente (Serviços Informáticos)"],
-  ["marta.lopes@helpmind.pt", "agente (Financeiro)"],
-  ["admin@helpmind.pt", "administrador"],
+  ["ana.martins@alunos.sinapse.pt", "estudante"],
+  ["carla.sousa@sinapse.pt", "docente"],
+  ["rita.santos@sinapse.pt", "agente (Serviços Informáticos)"],
+  ["marta.lopes@sinapse.pt", "agente (Financeiro)"],
+  ["admin@sinapse.pt", "administrador"],
 ];
 
 export function Entrar() {
@@ -56,7 +56,7 @@ export function Entrar() {
   return (
     <div className="entrada">
       <section className="entrada-marca">
-        <img src="/helpmind-logo-inverse.svg" alt="HelpMind" width="194" height="40" />
+        <img src="/sinapse-logo-inverse.svg" alt="Sinapse" width="147" height="40" />
         <div>
           <h1 className="entrada-titulo">Ajuda académica, num instante.</h1>
           <p>Faça o seu pedido. A IA encaminha-o para a equipa certa e, se já souber a resposta, responde logo e diz de onde ela vem.</p>
@@ -69,29 +69,29 @@ export function Entrar() {
       </section>
 
       <section className="entrada-form">
-        <div className="hm-card entrada-cartao">
+        <div className="sn-card entrada-cartao">
           <div className="separadores" role="tablist" aria-label="Modo">
             <button type="button" role="tab" aria-selected={!registo} onClick={() => mudar("login")}>Entrar</button>
             <button type="button" role="tab" aria-selected={registo} onClick={() => mudar("registo")}>Criar conta</button>
           </div>
-          <h2 className="h2">{registo ? "Criar conta" : "Entrar no HelpMind"}</h2>
+          <h2 className="h2">{registo ? "Criar conta" : "Entrar no Sinapse"}</h2>
           <Erro erro={erro} />
           <form onSubmit={submeter} noValidate className="pilha">
             {registo && (
-              <div className="hm-field">
+              <div className="sn-field">
                 <label htmlFor="nome">Nome</label>
-                <input id="nome" className="hm-input" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} autoComplete="name" />
+                <input id="nome" className="sn-input" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} autoComplete="name" />
               </div>
             )}
-            <div className="hm-field">
+            <div className="sn-field">
               <label htmlFor="email">Email institucional</label>
-              <input id="email" type="email" className="hm-input" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={190} autoComplete="email" />
+              <input id="email" type="email" className="sn-input" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={190} autoComplete="email" />
             </div>
-            <div className="hm-field">
+            <div className="sn-field">
               <label htmlFor="password">Password</label>
-              <input id="password" type="password" className="hm-input" value={password} onChange={(e) => setPassword(e.target.value)}
+              <input id="password" type="password" className="sn-input" value={password} onChange={(e) => setPassword(e.target.value)}
                      maxLength={128} autoComplete={registo ? "new-password" : "current-password"} aria-describedby={registo ? "ajuda-password" : undefined} />
-              {registo && <span id="ajuda-password" className="hm-help">Pelo menos 8 caracteres.</span>}
+              {registo && <span id="ajuda-password" className="sn-help">Pelo menos 8 caracteres.</span>}
             </div>
             <Botao variante="primary" type="submit" ocupado={ocupado} textoOcupado="Aguarde…" className="largo">
               {registo ? "Criar conta" : "Entrar"}
@@ -99,10 +99,10 @@ export function Entrar() {
           </form>
           <details className="contas-demo">
             <summary>Contas de demonstração</summary>
-            <p>Todas com a password <code>HelpMind2026!</code> (dados fictícios).</p>
+            <p>Todas com a password <code>Sinapse2026!</code> (dados fictícios).</p>
             <ul>
               {DEMO.map(([e, p]) => (
-                <li key={e}><button type="button" className="ligacao-botao" onClick={() => { setModo("login"); setEmail(e); setPassword("HelpMind2026!"); }}>{e}</button> {p}</li>
+                <li key={e}><button type="button" className="ligacao-botao" onClick={() => { setModo("login"); setEmail(e); setPassword("Sinapse2026!"); }}>{e}</button> {p}</li>
               ))}
             </ul>
           </details>

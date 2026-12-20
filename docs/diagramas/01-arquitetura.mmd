@@ -1,5 +1,5 @@
 ---
-title: Help Mind - Arquitetura e implantação (Docker Compose)
+title: Sinapse - Arquitetura e implantação (Docker Compose)
 ---
 flowchart TB
     U(["Browser<br/>estudantes, docentes,<br/>agentes, administradores"])
@@ -33,7 +33,7 @@ flowchart TB
         end
     end
 
-    U -->|"HTTPS (TLS 1.2/1.3)<br/>certificado HelpMind CA"| LB
+    U -->|"HTTPS (TLS 1.2/1.3)<br/>certificado Sinapse CA"| LB
     LB -->|"pedidos /"| FE
     LB -->|"pedidos /api/<br/>repartição + failover"| BE
     BE -->|"triagem e CSP<br/>failover + circuit breaker"| IA

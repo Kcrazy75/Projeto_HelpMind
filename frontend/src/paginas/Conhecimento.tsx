@@ -54,15 +54,15 @@ export function Conhecimento() {
       {edicao && <Editor artigo={edicao} fechar={() => setEdicao(null)} />}
 
       <form className="filtros" role="search" onSubmit={procurar}>
-        <div className="hm-field cresce">
+        <div className="sn-field cresce">
           <label htmlFor="pesquisa">Pesquisar</label>
-          <input id="pesquisa" type="search" className="hm-input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: wifi, propinas, certidão" />
+          <input id="pesquisa" type="search" className="sn-input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: wifi, propinas, certidão" />
         </div>
         <Botao type="submit">Pesquisar</Botao>
         {equipa && (
-          <div className="hm-field">
+          <div className="sn-field">
             <label htmlFor="ordem">Ordenar</label>
-            <select id="ordem" className="hm-input" value={ordem} onChange={(e) => setOrdem(e.target.value as "categoria" | "uteis")}>
+            <select id="ordem" className="sn-input" value={ordem} onChange={(e) => setOrdem(e.target.value as "categoria" | "uteis")}>
               <option value="categoria">Por categoria</option><option value="uteis">Mais úteis primeiro</option>
             </select>
           </div>
@@ -75,11 +75,11 @@ export function Conhecimento() {
           {lista.length ? (
             <div className="lista-artigos">
               {lista.map((a) => (
-                <details key={a.id} className="hm-card artigo" open={a.id === aberto} ref={a.id === aberto ? refAberto : undefined}>
+                <details key={a.id} className="sn-card artigo" open={a.id === aberto} ref={a.id === aberto ? refAberto : undefined}>
                   <summary>
                     <span className="artigo-titulo">{a.titulo}</span>
-                    <span className="hm-badge">{a.departamento_nome}</span>
-                    {a.usos > 0 && <span className="hm-badge hm-badge-ai"><Faisca tamanho={11} />{a.usos} {a.usos === 1 ? "resposta" : "respostas"}</span>}
+                    <span className="sn-badge">{a.departamento_nome}</span>
+                    {a.usos > 0 && <span className="sn-badge sn-badge-ai"><Faisca tamanho={11} />{a.usos} {a.usos === 1 ? "resposta" : "respostas"}</span>}
                   </summary>
                   <div className="artigo-corpo"><TextoFormatado texto={a.conteudo} /></div>
                   <div className="linha-entre artigo-pe">
@@ -156,37 +156,37 @@ function Editor({ artigo, fechar }: { artigo: Partial<Artigo>; fechar: () => voi
   }
 
   return (
-    <form className="hm-card editor" onSubmit={guardar} noValidate aria-labelledby="titulo-editor">
+    <form className="sn-card editor" onSubmit={guardar} noValidate aria-labelledby="titulo-editor">
       <h2 id="titulo-editor" className="h2">{novo ? "Novo artigo" : `Editar «${artigo.titulo}»`}</h2>
       <Erro erro={erro} />
       <div className="linha-campos">
-        <div className="hm-field cresce">
+        <div className="sn-field cresce">
           <label htmlFor="ar-titulo">Título</label>
-          <input id="ar-titulo" className="hm-input" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200} />
+          <input id="ar-titulo" className="sn-input" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200} />
         </div>
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="ar-dep">Categoria</label>
-          <select id="ar-dep" className="hm-input" value={dep} onChange={(e) => setDep(e.target.value)}>
+          <select id="ar-dep" className="sn-input" value={dep} onChange={(e) => setDep(e.target.value)}>
             {categorias.data?.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
         </div>
       </div>
       <div className="editor-lado-a-lado">
-        <div className="hm-field">
+        <div className="sn-field">
           <label htmlFor="ar-conteudo">Conteúdo</label>
-          <textarea id="ar-conteudo" className="hm-input" rows={12} value={conteudo} onChange={(e) => setConteudo(e.target.value)} maxLength={10000}
+          <textarea id="ar-conteudo" className="sn-input" rows={12} value={conteudo} onChange={(e) => setConteudo(e.target.value)} maxLength={10000}
                     aria-describedby="ajuda-conteudo" />
-          <span id="ajuda-conteudo" className="hm-help">Linha em branco separa parágrafos; "- " no início da linha faz uma lista.</span>
+          <span id="ajuda-conteudo" className="sn-help">Linha em branco separa parágrafos; "- " no início da linha faz uma lista.</span>
         </div>
         <div className="previsualizacao" aria-label="Pré-visualização">
           <span className="rotulo">Pré-visualização</span>
           <div className="artigo-corpo">{conteudo.trim() ? <TextoFormatado texto={conteudo} /> : <p className="suave">O texto aparece aqui.</p>}</div>
         </div>
       </div>
-      <div className="hm-field">
+      <div className="sn-field">
         <label htmlFor="ar-chaves">Palavras-chave <span className="opcional">(separadas por vírgulas)</span></label>
-        <input id="ar-chaves" className="hm-input" value={chaves} onChange={(e) => setChaves(e.target.value)} maxLength={255} aria-describedby="ajuda-chaves" />
-        <span id="ajuda-chaves" className="hm-help">Ajudam a IA a encontrar o artigo: use as palavras que as pessoas escrevem nos pedidos.</span>
+        <input id="ar-chaves" className="sn-input" value={chaves} onChange={(e) => setChaves(e.target.value)} maxLength={255} aria-describedby="ajuda-chaves" />
+        <span id="ajuda-chaves" className="sn-help">Ajudam a IA a encontrar o artigo: use as palavras que as pessoas escrevem nos pedidos.</span>
       </div>
       <div className="botoes">
         <Botao variante="primary" type="submit" ocupado={ocupado} textoOcupado="A guardar…">{novo ? "Criar artigo" : "Guardar"}</Botao>

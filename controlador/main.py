@@ -1,4 +1,4 @@
-"""HelpMind - controlador dos containers (ligar, desligar, pausar e retomar).
+"""Sinapse - controlador dos containers (ligar, desligar, pausar e retomar).
 
 É o único serviço com acesso ao Docker (socket /var/run/docker.sock). Por isso:
 - não publica nenhuma porta: só é alcançável dentro da rede do Docker Compose;
@@ -25,11 +25,11 @@ ATRASO = float(os.getenv("ATRASO_ACAO", "0.5"))   # dá tempo ao backend para re
 
 
 def token_esperado(segredo):
-    return hmac.new(segredo.encode(), b"helpmind-controlador", hashlib.sha256).hexdigest()
+    return hmac.new(segredo.encode(), b"sinapse-controlador", hashlib.sha256).hexdigest()
 
 
 TOKEN = token_esperado(os.environ["JWT_SECRET"])
-app = FastAPI(title="HelpMind - controlador")
+app = FastAPI(title="Sinapse - controlador")
 _cliente = None
 
 

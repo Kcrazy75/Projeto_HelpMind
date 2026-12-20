@@ -16,10 +16,10 @@ def credencial(token):
 
 
 def test_hash_e_verificacao_da_password():
-    guardado = seguranca.hash_password("HelpMind2026!")
+    guardado = seguranca.hash_password("Sinapse2026!")
     assert guardado.startswith("scrypt$16384$8$1$")
-    assert seguranca.verificar_password("HelpMind2026!", guardado)
-    assert not seguranca.verificar_password("helpmind2026!", guardado)
+    assert seguranca.verificar_password("Sinapse2026!", guardado)
+    assert not seguranca.verificar_password("sinapse2026!", guardado)
 
 
 def test_mesma_password_da_hashes_diferentes():

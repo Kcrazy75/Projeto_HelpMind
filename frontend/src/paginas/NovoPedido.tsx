@@ -18,7 +18,7 @@ export function NovoPedido() {
   const cliente = useQueryClient();
   const avisar = useAvisar();
   const categorias = useCategorias();
-  const chaveRascunho = `hm_rascunho_${eu.id}`;
+  const chaveRascunho = `sn_rascunho_${eu.id}`;
   const [f, setF] = useState<Rascunho>(() => {
     try { return { ...VAZIO, ...JSON.parse(localStorage.getItem(chaveRascunho) || "{}") }; } catch { return VAZIO; }
   });
@@ -83,19 +83,19 @@ export function NovoPedido() {
       <Link to="/pedidos" className="voltar">← Os meus pedidos</Link>
       <h1 className="h1 com-margem">Novo pedido</h1>
       <div className="duas-colunas">
-        <form onSubmit={submeter} noValidate className="hm-card coluna-principal pilha">
+        <form onSubmit={submeter} noValidate className="sn-card coluna-principal pilha">
           <Erro erro={erro} />
-          <div className="hm-field">
+          <div className="sn-field">
             <label htmlFor="assunto">Assunto</label>
-            <input id="assunto" className="hm-input" value={f.assunto} onChange={muda("assunto")} maxLength={200}
+            <input id="assunto" className="sn-input" value={f.assunto} onChange={muda("assunto")} maxLength={200}
                    aria-describedby="ajuda-assunto" autoFocus />
-            <span id="ajuda-assunto" className="hm-help">Uma frase curta: o que aconteceu.</span>
+            <span id="ajuda-assunto" className="sn-help">Uma frase curta: o que aconteceu.</span>
           </div>
 
           {!!sugestoes.data?.length && (
             <section className="sugestoes" aria-live="polite" aria-labelledby="sug-titulo">
               <div className="sugestoes-topo">
-                <span className="hm-ai-spark"><Faisca /></span>
+                <span className="sn-ai-spark"><Faisca /></span>
                 <h2 id="sug-titulo">Estes artigos podem responder já</h2>
               </div>
               <ul>
@@ -107,47 +107,47 @@ export function NovoPedido() {
                   </li>
                 ))}
               </ul>
-              <p className="hm-help">Se nenhum resolver, continue: o pedido segue para a equipa certa.</p>
+              <p className="sn-help">Se nenhum resolver, continue: o pedido segue para a equipa certa.</p>
             </section>
           )}
 
           <div className="linha-campos">
-            <div className="hm-field">
+            <div className="sn-field">
               <label htmlFor="categoria">Categoria <span className="opcional">(opcional)</span></label>
-              <select id="categoria" className="hm-input" value={f.categoria} onChange={muda("categoria")}>
+              <select id="categoria" className="sn-input" value={f.categoria} onChange={muda("categoria")}>
                 <option value="">A IA sugere</option>
                 {categorias.data?.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </div>
-            <div className="hm-field">
+            <div className="sn-field">
               <label htmlFor="prioridade">Prioridade <span className="opcional">(opcional)</span></label>
-              <select id="prioridade" className="hm-input" value={f.prioridade} onChange={muda("prioridade")} aria-describedby="ajuda-prio">
+              <select id="prioridade" className="sn-input" value={f.prioridade} onChange={muda("prioridade")} aria-describedby="ajuda-prio">
                 <option value="">A IA sugere</option>
                 <option value="baixa">Baixa: pedido de informação</option>
                 <option value="media">Média: problema que me afeta</option>
                 <option value="alta">Alta: impede algo urgente</option>
               </select>
-              <span id="ajuda-prio" className="hm-help">Use "Alta" só para prazos ou bloqueios imediatos.</span>
+              <span id="ajuda-prio" className="sn-help">Use "Alta" só para prazos ou bloqueios imediatos.</span>
             </div>
           </div>
 
-          <div className="hm-field">
+          <div className="sn-field">
             <label htmlFor="descricao">Descrição</label>
-            <textarea id="descricao" className="hm-input" rows={7} value={f.descricao} onChange={muda("descricao")} maxLength={5000}
+            <textarea id="descricao" className="sn-input" rows={7} value={f.descricao} onChange={muda("descricao")} maxLength={5000}
                       placeholder="O que tentou fazer, o que aconteceu e desde quando." aria-describedby="ajuda-desc" />
-            <span id="ajuda-desc" className="hm-help">{temRascunho ? "Rascunho guardado neste browser · " : ""}{f.descricao.length} / 5000</span>
+            <span id="ajuda-desc" className="sn-help">{temRascunho ? "Rascunho guardado neste browser · " : ""}{f.descricao.length} / 5000</span>
           </div>
 
           <div className="botoes">
             <Botao variante="primary" type="submit" ocupado={ocupado} textoOcupado="A analisar o pedido…">
               <Send size={18} aria-hidden="true" />Submeter pedido
             </Botao>
-            <Link to="/pedidos" className="hm-btn hm-btn-ghost">Cancelar</Link>
+            <Link to="/pedidos" className="sn-btn sn-btn-ghost">Cancelar</Link>
             {temRascunho && <button type="button" className="ligacao-botao" onClick={() => setF(VAZIO)}>Limpar rascunho</button>}
           </div>
         </form>
 
-        <aside className="hm-card coluna-lateral">
+        <aside className="sn-card coluna-lateral">
           <h2 className="h3">O que acontece a seguir</h2>
           <ol className="passos">
             <li><span className="passo passo-ia">1</span>A IA lê o pedido e escolhe a categoria e a prioridade.</li>
