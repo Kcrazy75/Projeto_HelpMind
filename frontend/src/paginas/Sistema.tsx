@@ -54,9 +54,15 @@ export function Sistema() {
   useEffect(() => ouvirNoBackend((no) => setHistorico((h) => [...h.slice(-29), no])) as unknown as () => void, []);
 
   const containers = new Map((estado.data?.containers || []).map((c) => [c.servico, c]));
-  const backendAtual = historico[historico.length - 1] ? `backend${historico[historico.length - 1]}` : `backend${estado.data?.no_backend ?? ""}`;
-  const aServir = new Set([NGINX_ATUAL, `frontend${FRONTEND_ID}`, backendAtual]);
+  // O nginx alterna os pedidos entre as duas APIs. Contam como «a servir» as que responderam
+  // nos últimos 10 pedidos, para o destaque não saltar de uma para a outra a cada 3 s.
+  const recentes = historico.slice(-10);
+  const backendsAtivos = (["1", "2"] as const).filter((n) => recentes.includes(n)).map((n) => `backend${n}`);
+  if (!backendsAtivos.length && estado.data?.no_backend) backendsAtivos.push(`backend${estado.data.no_backend}`);
+  const partilham = backendsAtivos.length > 1;
+  const aServir = new Set([NGINX_ATUAL, `frontend${FRONTEND_ID}`, ...backendsAtivos]);
   const contagem = { "1": historico.filter((n) => n === "1").length, "2": historico.filter((n) => n === "2").length };
+  const parte = (servico: string) => historico.length ? Math.round((contagem[servico.slice(-1) as "1" | "2"] / historico.length) * 100) : 0;
 
   function funcional(servico: string): boolean | null {
     const d = estado.data;
@@ -104,16 +110,18 @@ export function Sistema() {
       ? (ok === null ? "Sem informação" : ok ? "A responder" : "Sem resposta")
       : ROTULO[estadoC] + (ok === false && estadoC === "running" ? " · sem resposta" : "");
     const servir = aServir.has(servico) && estadoC === "running";
+    const partilhar = servir && partilham && servico.startsWith("backend");
+    const textoServir = partilhar ? `a partilhar os pedidos · ${parte(servico)}%` : "a servir este ecrã";
     const controlo = !semControlador && c;
     return (
       <article className={`peca${tom === "falha" ? " peca-em-baixo" : ""}${servir ? " peca-servir" : ""}`}
-               aria-label={`${p.nome}: ${texto}${servir ? ", a servir este ecrã" : ""}`}>
+               aria-label={`${p.nome}: ${texto}${servir ? `, ${textoServir}` : ""}`}>
         <div className="peca-topo">
           <strong>{p.nome}</strong>
           <span className={`estado-pilula estado-${tom}`}><span className={`ponto ${tom === "ok" ? "ok" : tom === "falha" ? "falha" : "aviso"}`} aria-hidden="true" />{texto}</span>
         </div>
         <p className="peca-papel">{p.papel} · <span className="mono">{servico}</span></p>
-        {servir && <p className="peca-servir-texto">● a servir este ecrã</p>}
+        {servir && <p className="peca-servir-texto">● {textoServir}</p>}
         {controlo && (
           <div className="peca-acoes">
             {estadoC === "running" && <>
@@ -182,7 +190,9 @@ export function Sistema() {
                 <ol>
                   <li><span className="mono">{NGINX_ATUAL}</span> {PECAS[NGINX_ATUAL].nome}</li>
                   <li><span className="mono">frontend{FRONTEND_ID}</span> Site {FRONTEND_ID}</li>
-                  <li><span className="mono">{backendAtual}</span> {backendAtual.replace("backend", "API ")}</li>
+                  {partilham
+                    ? <li><span className="mono">backend1 + 2</span> API 1 e API 2, à vez</li>
+                    : backendsAtivos.map((b) => <li key={b}><span className="mono">{b}</span> {b.replace("backend", "API ")}</li>)}
                 </ol>
               </section>
               <Zona camada="ia" titulo="Serviço de IA" subtitulo="FastAPI · scikit-learn">
