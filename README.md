@@ -31,6 +31,7 @@ As alterações ao esquema feitas depois da criação da base de dados estão em
 ```bash
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/001-idempotencia.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/002-novo-frontend.sql
+docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/003-artigos-iade.sql
 docker compose up -d --build
 ```
 
@@ -63,7 +64,7 @@ Todas usam a password `HelpMind2026!`. Os nomes e os pedidos são fictícios.
 - Ver só os seus pedidos, com pesquisa e filtro por estado, e um aviso quando a equipa precisa de uma resposta.
 - Consultar o estado e o histórico completo de cada pedido, trocar mensagens e acrescentar informação.
 - Aceitar a resposta da IA ou pedir um humano; confirmar ou reabrir um pedido resolvido; cancelar um pedido.
-- Base de conhecimento com 56 artigos: a IA responde sozinha às dúvidas frequentes. Pedidos de prioridade alta vão sempre para uma pessoa, com o artigo como sugestão.
+- Base de conhecimento com 56 artigos de demonstração e 32 artigos escritos a partir das FAQs do Portal do Estudante IADE (`db/gerar_artigos_iade.py`): a IA responde sozinha às dúvidas frequentes. Pedidos de prioridade alta vão sempre para uma pessoa, com o artigo como sugestão.
 - Sugestões de artigos enquanto escreve o pedido, e "Isto resolveu o problema?" depois de cada resposta da IA (entra nas métricas do painel).
 - Tempo real: o pedido atualiza-se sozinho e aparecem notificações (sino e avisos) quando há respostas ou mudanças de estado.
 
@@ -81,12 +82,14 @@ Todas usam a password `HelpMind2026!`. Os nomes e os pedidos são fictícios.
 - Gestão de utilizadores: criar contas, mudar papel, ativar ou desativar e redefinir a password. Os pedidos em curso de um agente desativado voltam à fila.
 - Gestão de agentes (categoria, carga máxima, horário, disponibilidade) e de categorias (criar, renomear, ativar ou desativar).
 - Registo de auditoria de todas as operações, com pesquisa, filtro por ação e exportação para CSV.
+- Sistema: diagrama da arquitetura ao vivo (load balancers, sites, APIs, IA e bases de dados), com a instância que está a servir o ecrã e a repartição da carga, e botões para ligar, desligar, pausar e retomar cada container.
 
 ## Estrutura
 
 | Pasta | Conteúdo |
 | `frontend/` | Website em React + TypeScript (Vite), compilado na imagem Docker e servido por 2 instâncias nginx |
 | `backend/` | API em Python (FastAPI), 2 instâncias |
+| `controlador/` | Serviço interno que liga e desliga os containers a pedido da administração; é o único com acesso ao Docker e não publica portas |
 | `ai-service/` | Triagem por ML, resposta pela base de conhecimento e atribuição por CSP, 2 instâncias (ver `ai-service/README.md`) |
 | `db/` | Esquema MySQL, dados de demonstração, migrações e replicação primária → réplica (ver `db/README.md`) |
 | `nginx.conf` | Load balancer: `/api/` para os backends, o resto para os frontends; HTTPS (TLS 1.2/1.3) nas portas 443 e 8443, HTTP redireciona |

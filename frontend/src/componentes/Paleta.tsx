@@ -17,7 +17,7 @@ const PAGINAS = {
            ["/respostas", "Respostas-modelo"]],
   admin: [["/painel", "Painel"], ["/fila", "Fila de pedidos"], ["/revisao", "Revisão da IA"],
           ["/conhecimento", "Base de conhecimento"], ["/respostas", "Respostas-modelo"],
-          ["/admin", "Utilizadores e categorias"], ["/auditoria", "Auditoria"]],
+          ["/admin", "Utilizadores e categorias"], ["/sistema", "Sistema"], ["/auditoria", "Auditoria"]],
 };
 
 export function Paleta({ aberta, fechar }: { aberta: boolean; fechar: () => void }) {

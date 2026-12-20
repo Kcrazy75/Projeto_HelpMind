@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        servico: [backend, ai-service]
+        servico: [backend, ai-service, controlador]
     defaults:
       run:
         working-directory: ${{ matrix.servico }}
@@ -58,3 +58,5 @@ jobs:
         run: docker build -t helpmind-ai ./ai-service
       - name: Frontend
         run: docker build -t helpmind-frontend ./frontend
+      - name: Controlador
+        run: docker build -t helpmind-controlador ./controlador

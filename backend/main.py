@@ -12,11 +12,15 @@ Papéis:
 
 import asyncio
 import csv
+import hashlib
+import hmac
 import io
 import json
 import os
 import re
 import time
+import urllib.error
+import urllib.request
 from datetime import date, time as Hora, timedelta
 from typing import List, Literal, Optional
 
@@ -29,12 +33,13 @@ from starlette.concurrency import run_in_threadpool
 import db
 import ia
 from db import executar
-from seguranca import (HASH_FICTICIO, criar_token, exigir_papel, hash_password,
+from seguranca import (HASH_FICTICIO, JWT_SECRET, criar_token, exigir_papel, hash_password,
                        utilizador_atual, verificar_password)
 
 NODE_ID = os.getenv("NODE_ID", "?")
 LIMIAR_CONFIANCA = float(os.getenv("LIMIAR_CONFIANCA", "0.5"))
 LIMIAR_REVISAO = float(os.getenv("LIMIAR_REVISAO", "0.6"))     # abaixo disto a equipa revê a triagem
+CONTROLADOR_URL = os.getenv("CONTROLADOR_URL", "").rstrip("/")
 
 NOME_ESTADO = {
     "aberto": "Novo",
@@ -1479,3 +1484,54 @@ def exportar_auditoria(request: Request, q: str = "", acao: str = "", u=Depends(
     auditar(request, u["id"], "auditoria_exportada", f"{len(linhas)} registos")
     return Response("\ufeff" + saida.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="auditoria.csv"'})
+
+
+# ================================================================ sistema (administração da infraestrutura)
+SERVICOS_SISTEMA = ("nginx1", "nginx2", "frontend1", "frontend2", "backend1", "backend2", "ai1", "ai2", "db1", "db2")
+
+
+def _controlador(caminho, metodo="GET"):
+    """Pedido ao serviço controlador (o único com acesso ao Docker). Devolve None se estiver em baixo."""
+    if not CONTROLADOR_URL:
+        return None
+    token = hmac.new(JWT_SECRET.encode(), b"helpmind-controlador", hashlib.sha256).hexdigest()
+    pedido = urllib.request.Request(CONTROLADOR_URL + caminho, method=metodo, data=b"" if metodo == "POST" else None,
+                                    headers={"X-Controlador-Token": token})
+    try:
+        with urllib.request.urlopen(pedido, timeout=3) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as erro:
+        try:
+            detalhe = json.loads(erro.read()).get("detail")
+        except (ValueError, AttributeError):
+            detalhe = None
+        raise HTTPException(erro.code, detalhe or "O controlador recusou o pedido.")
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+        return None
+
+
+@app.get("/sistema")
+def estado_sistema(u=Depends(exigir_papel("admin"))):
+    """Estado de cada peça da arquitetura, para o diagrama ao vivo da administração."""
+    containers = _controlador("/containers")
+    return {
+        "no_backend": NODE_ID,
+        "db_primary": db.estado(db.primaria),
+        "db_replica": db.estado(db.replica),
+        "ia": ia.estado(),
+        "containers": containers,
+        "controlador": "ok" if containers is not None else "indisponivel",
+    }
+
+
+@app.post("/sistema/containers/{servico}/{acao}")
+def acao_container(servico: str, acao: Literal["ligar", "desligar", "pausar", "retomar"], request: Request,
+                   u=Depends(exigir_papel("admin"))):
+    if servico not in SERVICOS_SISTEMA:
+        raise HTTPException(404, "Serviço desconhecido.")
+    # Regista antes de agir: depois de desligar a db1 a auditoria já não pode ser gravada.
+    auditar(request, u["id"], f"container_{acao}", servico)
+    r = _controlador(f"/containers/{servico}/{acao}", "POST")
+    if r is None:
+        raise HTTPException(503, "O controlador dos containers está indisponível.")
+    return r

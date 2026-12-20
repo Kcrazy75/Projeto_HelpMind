@@ -14,6 +14,7 @@ import { Conhecimento } from "./paginas/Conhecimento";
 import { Respostas } from "./paginas/Respostas";
 import { Administracao } from "./paginas/Administracao";
 import { Auditoria } from "./paginas/Auditoria";
+import { Sistema } from "./paginas/Sistema";
 
 // O painel traz a biblioteca de gráficos: só é descarregado quando um administrador o abre.
 const PainelAdmin = lazy(() => import("./paginas/Painel").then((m) => ({ default: m.PainelAdmin })));
@@ -39,7 +40,7 @@ const TODOS: Papel[] = [...REQUERENTES, ...EQUIPA];
 const TITULOS: Record<string, string> = {
   "/entrar": "Entrar", "/pedidos": "Os meus pedidos", "/novo": "Novo pedido", "/fila": "Fila de pedidos",
   "/revisao": "Revisão da IA", "/conhecimento": "Base de conhecimento", "/respostas": "Respostas-modelo",
-  "/painel": "Painel", "/admin": "Utilizadores e categorias", "/auditoria": "Auditoria",
+  "/painel": "Painel", "/sistema": "Sistema", "/admin": "Utilizadores e categorias", "/auditoria": "Auditoria",
 };
 
 export function App() {
@@ -76,6 +77,7 @@ export function App() {
         <Route path="/respostas" element={<Para papeis={EQUIPA}><Respostas /></Para>} />
         <Route path="/painel" element={<Para papeis={["admin"]}><Suspense fallback={<Carregar />}><PainelAdmin /></Suspense></Para>} />
         <Route path="/admin" element={<Para papeis={["admin"]}><Administracao /></Para>} />
+        <Route path="/sistema" element={<Para papeis={["admin"]}><Sistema /></Para>} />
         <Route path="/auditoria" element={<Para papeis={["admin"]}><Auditoria /></Para>} />
         <Route path="*" element={<Vazio><h1 className="h2">Página não encontrada</h1><p>O endereço não existe ou foi mudado.</p></Vazio>} />
       </Route>

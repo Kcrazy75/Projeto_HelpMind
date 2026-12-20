@@ -2,9 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, Menu, Plus, Search } from "lucide-react";
-import { api, ouvirNoBackend } from "../api/cliente";
+import { api } from "../api/cliente";
 import { ligarTempoReal } from "../api/tempoReal";
-import type { Saude } from "../api/tipos";
 import { useEu, useSessao } from "../sessao";
 import { eEquipa, PAPEIS } from "../util";
 import { useAvisar } from "./Avisos";
@@ -12,13 +11,13 @@ import { Paleta } from "./Paleta";
 import { Sino } from "./Sino";
 import { Avatar } from "./ui";
 
-const FRONTEND_ID = document.querySelector('meta[name="hm-frontend"]')?.getAttribute("content") || "–";
+/** Estado da ligação de tempo real (mostrado na secção Sistema). */
+export const estadoTempoReal = { ligado: false };
 
 /** Liga ao fluxo de tempo real e atualiza os dados quando alguma coisa muda. */
 function useTempoReal() {
   const cliente = useQueryClient();
   const avisar = useAvisar();
-  const [ligado, setLigado] = useState(false);
   useEffect(() => ligarTempoReal({
     notificacao: (n) => {
       avisar({ titulo: n.texto, tom: "info", ligacao: n.ticket_id ? `/pedidos/${n.ticket_id}` : undefined });
@@ -30,9 +29,8 @@ function useTempoReal() {
       cliente.invalidateQueries({ queryKey: ["ticket"] });
       cliente.invalidateQueries({ queryKey: ["revisao"] });
     },
-    ligado: setLigado,
+    ligado: (v) => { estadoTempoReal.ligado = v; },
   }), [cliente, avisar]);
-  return ligado;
 }
 
 function usePaleta() {
@@ -48,35 +46,6 @@ function usePaleta() {
     return () => document.removeEventListener("keydown", tecla);
   }, []);
   return { aberta, abrir: () => setAberta(true), fechar: () => setAberta(false) };
-}
-
-function Rodape({ tempoReal }: { tempoReal: boolean }) {
-  const [no, setNo] = useState("–");
-  useEffect(() => { ouvirNoBackend(setNo); }, []);
-  const { data, isError } = useQuery({
-    queryKey: ["saude"], refetchInterval: 10_000, retry: false,
-    queryFn: () => api<Saude>("/health"),
-  });
-  const ponto = (ok: boolean, texto: string) => (
-    <span key={texto} className="estado-servico">
-      <span className={`ponto ${ok ? "ok" : "falha"}`} aria-hidden="true" />{texto}
-      {!ok && <span className="sr-only"> (em baixo)</span>}
-    </span>
-  );
-  return (
-    <footer className="rodape">
-      <span>Frontend <strong>{FRONTEND_ID}</strong></span>
-      <span>Backend <strong>{no}</strong></span>
-      <span aria-live="polite" className="rodape-servicos">
-        {isError ? ponto(false, "Backend indisponível") : data ? [
-          ponto(data.db_primary === "ok", "BD primária"),
-          ponto(data.db_replica === "ok", "BD réplica"),
-          ...Object.entries(data.ia || {}).map(([nome, estado]) => ponto(estado === "ok", "IA " + nome.replace("ai", ""))),
-          ponto(tempoReal, "Tempo real"),
-        ] : "A verificar o sistema…"}
-      </span>
-    </footer>
-  );
 }
 
 function Conta({ escuro = false }: { escuro?: boolean }) {
@@ -102,7 +71,7 @@ function BotaoProcurar({ abrir, escuro }: { abrir: () => void; escuro?: boolean 
 }
 
 /** Estudantes e docentes: barra no topo. */
-function LayoutRequerente({ children, paleta, tempoReal }: { children: ReactNode; paleta: ReturnType<typeof usePaleta>; tempoReal: boolean }) {
+function LayoutRequerente({ children, paleta }: { children: ReactNode; paleta: ReturnType<typeof usePaleta> }) {
   return (
     <div className="app-requerente">
       <a className="saltar" href="#conteudo">Saltar para o conteúdo</a>
@@ -120,13 +89,12 @@ function LayoutRequerente({ children, paleta, tempoReal }: { children: ReactNode
         </div>
       </header>
       <main id="conteudo" tabIndex={-1} className="conteudo-requerente">{children}</main>
-      <Rodape tempoReal={tempoReal} />
     </div>
   );
 }
 
 /** Equipa e administração: barra lateral escura. */
-function LayoutEquipa({ children, paleta, tempoReal }: { children: ReactNode; paleta: ReturnType<typeof usePaleta>; tempoReal: boolean }) {
+function LayoutEquipa({ children, paleta }: { children: ReactNode; paleta: ReturnType<typeof usePaleta> }) {
   const eu = useEu();
   const [menu, setMenu] = useState(false);
   const local = useLocation();
@@ -159,6 +127,7 @@ function LayoutEquipa({ children, paleta, tempoReal }: { children: ReactNode; pa
               <>
                 <p className="lateral-secao">Administração</p>
                 {ligacao("/painel", "Painel")}
+                {ligacao("/sistema", "Sistema")}
                 {ligacao("/admin", "Utilizadores e categorias")}
                 {ligacao("/auditoria", "Auditoria")}
               </>
@@ -170,7 +139,6 @@ function LayoutEquipa({ children, paleta, tempoReal }: { children: ReactNode; pa
       <div className="equipa-principal">
         <div className="equipa-barra"><Sino /></div>
         <main id="conteudo" tabIndex={-1} className="conteudo-equipa">{children}</main>
-        <Rodape tempoReal={tempoReal} />
       </div>
     </div>
   );
@@ -178,14 +146,14 @@ function LayoutEquipa({ children, paleta, tempoReal }: { children: ReactNode; pa
 
 export function Layout() {
   const eu = useEu();
-  const tempoReal = useTempoReal();
+  useTempoReal();
   const paleta = usePaleta();
   const conteudo = <Outlet />;
   return (
     <>
       {eEquipa(eu.papel)
-        ? <LayoutEquipa paleta={paleta} tempoReal={tempoReal}>{conteudo}</LayoutEquipa>
-        : <LayoutRequerente paleta={paleta} tempoReal={tempoReal}>{conteudo}</LayoutRequerente>}
+        ? <LayoutEquipa paleta={paleta}>{conteudo}</LayoutEquipa>
+        : <LayoutRequerente paleta={paleta}>{conteudo}</LayoutRequerente>}
       <Paleta aberta={paleta.aberta} fechar={paleta.fechar} />
     </>
   );
