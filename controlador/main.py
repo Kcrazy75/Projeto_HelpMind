@@ -18,10 +18,16 @@ from typing import Literal
 
 import docker
 from fastapi import Depends, FastAPI, Header, HTTPException
+from contextlib import asynccontextmanager
 
 SERVICOS = ["nginx1", "nginx2", "frontend1", "frontend2", "backend1", "backend2", "ai1", "ai2", "db1", "db2"]
 ACOES = {"ligar": "start", "desligar": "stop", "pausar": "pause", "retomar": "unpause"}
 ATRASO = float(os.getenv("ATRASO_ACAO", "0.5"))   # dá tempo ao backend para responder antes da ação
+# Autocura: um container ligado mas «unhealthy» (a verificação de saúde falhou 3 vezes seguidas)
+# é reiniciado. Os que foram desligados ou pausados à mão nunca são mexidos.
+AUTOCURA = os.getenv("AUTOCURA", "1") == "1"
+AUTOCURA_INTERVALO = float(os.getenv("AUTOCURA_INTERVALO", "15"))
+AUTOCURA_ESPERA = 120          # segundos sem voltar a reiniciar o mesmo serviço
 
 
 def token_esperado(segredo):
@@ -29,7 +35,42 @@ def token_esperado(segredo):
 
 
 TOKEN = token_esperado(os.environ["JWT_SECRET"])
-app = FastAPI(title="Sinapse - controlador")
+_reiniciado_em = {}
+
+
+def a_curar(estados, agora, reiniciado_em, espera=AUTOCURA_ESPERA):
+    """Serviços a reiniciar: ligados, «unhealthy» e não reiniciados há pouco tempo."""
+    return [s for s, (estado, saude) in estados.items()
+            if estado == "running" and saude == "unhealthy" and agora - reiniciado_em.get(s, 0) > espera]
+
+
+def _ciclo_autocura():
+    while True:
+        time.sleep(AUTOCURA_INTERVALO)
+        try:
+            atuais = containers()
+            estados = {}
+            for s, c in atuais.items():
+                c.reload()
+                st = c.attrs.get("State", {})
+                estados[s] = (st.get("Status"), (st.get("Health") or {}).get("Status"))
+            agora = time.time()
+            for s in a_curar(estados, agora, _reiniciado_em):
+                print(f"autocura: {s} não responde à verificação de saúde; a reiniciar", flush=True)
+                _reiniciado_em[s] = agora
+                atuais[s].restart(timeout=10)
+        except Exception as erro:          # sem Docker não há nada a curar; tenta no ciclo seguinte
+            print(f"autocura: {erro}", flush=True)
+
+
+@asynccontextmanager
+async def _vida(app):
+    if AUTOCURA:
+        threading.Thread(target=_ciclo_autocura, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Sinapse - controlador", lifespan=_vida)
 _cliente = None
 
 

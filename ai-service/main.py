@@ -63,6 +63,12 @@ class PedidoAtribuicao(BaseModel):
     agentes: List[AgenteCSP] = Field(max_length=200)
 
 
+@app.get("/vivo")
+def vivo():
+    """Verificação de vida para o Docker (leve: não recarrega a base de conhecimento)."""
+    return {"ok": True}
+
+
 @app.get("/health")
 def health():
     base.atualizar()

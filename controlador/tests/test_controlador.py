@@ -63,3 +63,15 @@ def test_nao_se_desliga_a_si_proprio_nem_servicos_fora_da_lista(cliente):
     assert c.post("/containers/controlador/desligar", headers=cab()).status_code == 404
     assert c.post("/containers/backend1/apagar", headers=cab()).status_code == 422
     assert falsos["controlador"].feito == []
+
+
+def test_autocura_so_reinicia_ligados_e_unhealthy():
+    estados = {"backend1": ("running", "unhealthy"), "backend2": ("running", "healthy"),
+               "ai1": ("exited", "unhealthy"), "ai2": ("paused", "unhealthy"), "db2": ("running", None)}
+    assert main.a_curar(estados, 1000, {}) == ["backend1"]
+
+
+def test_autocura_espera_antes_de_reiniciar_outra_vez():
+    estados = {"backend1": ("running", "unhealthy")}
+    assert main.a_curar(estados, 1000, {"backend1": 950}, espera=120) == []
+    assert main.a_curar(estados, 1200, {"backend1": 950}, espera=120) == ["backend1"]

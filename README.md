@@ -34,6 +34,7 @@ docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAM
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/003-artigos-iade.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/004-substituir-artigos-demo.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/005-conta.sql
+docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/006-indices.sql
 docker compose up -d --build
 ```
 
@@ -58,6 +59,15 @@ Todas usam a password `Sinapse2026!`. Os nomes e os pedidos são fictícios.
 | `marta.lopes@sinapse.pt`, `nuno.ferreira@sinapse.pt` | Agente: Financeiro |
 | `ines.rocha@sinapse.pt`, `pedro.alves@sinapse.pt` | Agente: Serviços Académicos |
 | `admin@sinapse.pt` | Administrador |
+
+## Operação
+
+- **Recuperação automática.** Todos os serviços têm `restart: on-failure` e uma verificação de saúde. Um container que termina com erro volta a arrancar; um que fica ligado mas deixa de responder (3 verificações falhadas) é reiniciado pelo controlador. Os que são desligados ou pausados à mão (na secção Sistema ou com `docker compose stop`) ficam como estão, e nada arranca sozinho quando o Docker abre.
+- **Capacidade.** Cada API e cada instância da IA corre com 2 processos. O nginx comprime as respostas (gzip).
+- **Tentativas de login.** 5 passwords erradas seguidas na mesma conta, ou 30 vindas do mesmo IP, bloqueiam novas tentativas durante 15 minutos (resposta 429). Fica registado na auditoria como `login_bloqueado`.
+- **Cópias de segurança.** O serviço `backup` faz uma cópia da base de dados ao arrancar e depois de 24 em 24 h, a partir da réplica. Guarda as 7 últimas diárias e 4 semanais em `BACKUP_DIR` (no `.env`; por omissão `./backups`, fora do Git). Para ter uma cópia fora do computador, aponte `BACKUP_DIR` para uma pasta do OneDrive.
+  - Ver as cópias: `ls backups/diarias backups/semanais`; ver o registo: `docker compose logs backup`.
+  - Restaurar (substitui os dados atuais): `sh db/restaurar.sh backups/diarias/sinapse-AAAA-MM-DD_HHMM.sql.gz`.
 
 ## Funcionalidades
 

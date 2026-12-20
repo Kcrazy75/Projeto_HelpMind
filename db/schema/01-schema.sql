@@ -78,9 +78,13 @@ CREATE TABLE tickets (
     CONSTRAINT fk_ticket_utilizador  FOREIGN KEY (utilizador_id)   REFERENCES utilizadores(id),
     CONSTRAINT fk_ticket_departamento FOREIGN KEY (departamento_id) REFERENCES departamentos(id),
     CONSTRAINT fk_ticket_agente      FOREIGN KEY (agente_id)       REFERENCES agentes(utilizador_id),
-    INDEX idx_ticket_estado (estado),
-    INDEX idx_ticket_agente (agente_id),
-    INDEX idx_ticket_utilizador (utilizador_id)
+    -- índices compostos pelas listas mais usadas: a fila (por triar, por prioridade e data),
+    -- os pedidos de um agente, os de uma categoria e os de quem os submeteu (mais recentes primeiro)
+    INDEX idx_ticket_fila (estado, agente_id, criado_em),
+    INDEX idx_ticket_agente (agente_id, estado),
+    INDEX idx_ticket_categoria (departamento_id, estado),
+    INDEX idx_ticket_utilizador (utilizador_id, atualizado_em),
+    INDEX idx_ticket_atualizado (atualizado_em)
 );
 
 -- Histórico de cada pedido: mensagens do utilizador e da equipa, respostas da IA,
@@ -95,7 +99,7 @@ CREATE TABLE mensagens (
     criado_em  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_mensagem_ticket FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE,
     CONSTRAINT fk_mensagem_autor  FOREIGN KEY (autor_id)  REFERENCES utilizadores(id),
-    INDEX idx_mensagem_ticket (ticket_id)
+    INDEX idx_mensagem_ticket (ticket_id, tipo)
 );
 
 -- Base de conhecimento (FAQ / regulamentos) usada pela IA para responder sozinha
@@ -122,7 +126,9 @@ CREATE TABLE auditoria (
     ip             VARCHAR(45)  NULL,
     no_backend     VARCHAR(10)  NULL,                           -- que instância registou
     criado_em      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_auditoria_data (criado_em)
+    INDEX idx_auditoria_data (criado_em),
+    INDEX idx_auditoria_acao (acao, detalhe, criado_em),     -- filtro por ação e limite de tentativas de login
+    INDEX idx_auditoria_ip (ip, criado_em)
 );
 
 -- Notificações (sino e tempo real): uma linha por aviso a um utilizador.
