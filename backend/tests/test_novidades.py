@@ -41,7 +41,7 @@ def test_sugestoes_sem_ia_pesquisam_por_palavras(cliente, monkeypatch):
                         [{"id": 2, "titulo": "Prazos das propinas", "resumo": "…"}])
     r = cliente.get("/artigos/sugestoes?q=pagar propinas", headers=cab("docente"))
     assert r.json()[0]["fonte"] == "pesquisa"
-    assert "%propinas%" in pedidos[0].values()
+    assert pedidos[0] == {"t": "pagar propinas"}       # índice de texto, com as palavras do pedido
 
 
 def test_feedback_so_para_quem_submete(cliente):

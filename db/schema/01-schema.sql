@@ -84,7 +84,8 @@ CREATE TABLE tickets (
     INDEX idx_ticket_agente (agente_id, estado),
     INDEX idx_ticket_categoria (departamento_id, estado),
     INDEX idx_ticket_utilizador (utilizador_id, atualizado_em),
-    INDEX idx_ticket_atualizado (atualizado_em)
+    INDEX idx_ticket_atualizado (atualizado_em),
+    FULLTEXT INDEX ft_ticket (assunto, descricao)            -- pesquisa de texto
 );
 
 -- Histórico de cada pedido: mensagens do utilizador e da equipa, respostas da IA,
@@ -113,7 +114,8 @@ CREATE TABLE artigos (
     criado_em        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     atualizado_em    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_artigo_departamento FOREIGN KEY (departamento_id) REFERENCES departamentos(id),
-    CONSTRAINT fk_artigo_autor        FOREIGN KEY (criado_por)      REFERENCES utilizadores(id)
+    CONSTRAINT fk_artigo_autor        FOREIGN KEY (criado_por)      REFERENCES utilizadores(id),
+    FULLTEXT INDEX ft_artigo (titulo, conteudo, palavras_chave)
 );
 
 -- Registo de auditoria (segurança): logins, criação e alteração de pedidos, administração.

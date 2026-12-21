@@ -74,6 +74,7 @@ services:
       AI_URLS: http://ai1:8001,http://ai2:8001
       LIMIAR_CONFIANCA: "0.5"
       CONTROLADOR_URL: http://controlador:8002
+      REDIS_URL: redis://redis:6379/0
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/vivo', timeout=3)"]
       interval: 10s
@@ -95,6 +96,7 @@ services:
       AI_URLS: http://ai1:8001,http://ai2:8001
       LIMIAR_CONFIANCA: "0.5"
       CONTROLADOR_URL: http://controlador:8002
+      REDIS_URL: redis://redis:6379/0
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/vivo', timeout=3)"]
       interval: 10s
@@ -143,6 +145,19 @@ services:
     depends_on:
       db1:
         condition: service_healthy
+
+  # ---------- Redis: tempo real, cache e métricas ----------
+  # Sem persistência em disco (só guarda dados temporários) e com limite de memória.
+  # Se cair, o sistema continua a funcionar sem ele (ver backend/sinais.py).
+  redis:
+    image: redis:7.4-alpine
+    restart: on-failure
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
 
   # ---------- Controlador dos containers (secção Sistema da administração) ----------
   # Único serviço com acesso ao Docker. Não publica portas: só os backends lhe chegam,

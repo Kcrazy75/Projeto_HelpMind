@@ -29,6 +29,12 @@ export interface Mensagem {
   autor_nome: string | null;
 }
 
+/** Uma página de uma lista longa: os itens e se há mais depois deles. */
+export interface Pagina<T> {
+  itens: T[];
+  tem_mais: boolean;
+}
+
 export interface Ticket {
   id: number;
   assunto: string;

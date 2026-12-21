@@ -6,6 +6,7 @@ import type { RegistoAuditoria } from "../api/tipos";
 import { dataHora } from "../util";
 import { useAvisar } from "../componentes/Avisos";
 import { Botao, Cabecalho, Carregar, Erro, useAtrasado } from "../componentes/ui";
+import { CarregarMais, POR_PAGINA, usePaginas } from "../componentes/paginas";
 
 export function Auditoria() {
   const avisar = useAvisar();
@@ -13,11 +14,8 @@ export function Auditoria() {
   const [acao, setAcao] = useState("");
   const q = useAtrasado(texto.trim(), 300);
   const acoes = useQuery({ queryKey: ["auditoria-acoes"], queryFn: () => api<string[]>("/auditoria/acoes"), staleTime: 60_000 });
-  const registos = useQuery({
-    queryKey: ["auditoria", q, acao],
-    queryFn: () => api<RegistoAuditoria[]>("/auditoria" + query({ q, acao, limite: 300 })),
-    refetchInterval: 15_000,
-  });
+  const registos = usePaginas<RegistoAuditoria>(["auditoria", q, acao],
+    (desde) => "/auditoria" + query({ q, acao, limite: POR_PAGINA, desde }), { refetchInterval: 15_000 });
   const [aExportar, setAExportar] = useState(false);
 
   async function exportar() {
@@ -46,12 +44,12 @@ export function Auditoria() {
       </div>
       {registos.isLoading ? <Carregar /> : registos.isError ? <Erro erro={registos.error} /> : (
         <section className="sn-card">
-          <p className="suave pequeno">{registos.data!.length} registos mais recentes (até 300). A coluna Backend mostra que instância registou cada operação.</p>
+          <p className="suave pequeno">Os registos mais recentes primeiro{registos.itens.length ? ` (${registos.itens.length} mostrados)` : ""}. A coluna Backend mostra que instância registou cada operação.</p>
           <div className="tabela-scroll">
             <table className="tabela">
               <thead><tr><th>Data</th><th>Ação</th><th>Utilizador</th><th>Detalhe</th><th>IP</th><th>Backend</th></tr></thead>
               <tbody>
-                {registos.data!.map((r) => (
+                {registos.itens.map((r) => (
                   <tr key={r.id}>
                     <td className="sem-quebra">{dataHora(r.criado_em)}</td>
                     <td><code>{r.acao}</code></td>
@@ -61,10 +59,11 @@ export function Auditoria() {
                     <td className="mono">{r.no_backend}</td>
                   </tr>
                 ))}
-                {!registos.data!.length && <tr><td colSpan={6} className="suave">Nenhum registo corresponde ao filtro.</td></tr>}
+                {!registos.itens.length && <tr><td colSpan={6} className="suave">Nenhum registo corresponde ao filtro.</td></tr>}
               </tbody>
             </table>
           </div>
+          <CarregarMais lista={registos} />
         </section>
       )}
     </div>

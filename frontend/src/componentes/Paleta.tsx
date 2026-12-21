@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { Search } from "lucide-react";
 import { api, query } from "../api/cliente";
-import type { Artigo, RespostaModelo, Ticket } from "../api/tipos";
+import type { Artigo, RespostaModelo, Ticket, Pagina } from "../api/tipos";
 import { useEu } from "../sessao";
 import { eEquipa } from "../util";
 import { Faisca, useAtrasado } from "./ui";
@@ -32,7 +32,7 @@ export function Paleta({ aberta, fechar }: { aberta: boolean; fechar: () => void
   useEffect(() => { if (!aberta) setTexto(""); }, [aberta]);
 
   const pedidos = useQuery({ queryKey: ["paleta", "tickets", termo], enabled: ativo,
-    queryFn: () => api<Ticket[]>("/tickets" + query({ q: termo })) });
+    queryFn: async () => (await api<Pagina<Ticket>>("/tickets" + query({ q: termo, limite: 8 }))).itens });
   const artigos = useQuery({ queryKey: ["paleta", "artigos", termo], enabled: ativo,
     queryFn: () => api<Artigo[]>("/artigos" + query({ q: termo })) });
   const respostas = useQuery({ queryKey: ["respostas-modelo"], enabled: aberta && equipa,

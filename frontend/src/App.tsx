@@ -14,10 +14,11 @@ import { Conhecimento } from "./paginas/Conhecimento";
 import { Respostas } from "./paginas/Respostas";
 import { Administracao } from "./paginas/Administracao";
 import { Auditoria } from "./paginas/Auditoria";
-import { Sistema } from "./paginas/Sistema";
 import { MinhaConta } from "./paginas/Conta";
 
 // O painel traz a biblioteca de gráficos: só é descarregado quando um administrador o abre.
+// A secção Sistema também usa a biblioteca de gráficos: só é descarregada quando um administrador a abre.
+const Sistema = lazy(() => import("./paginas/Sistema").then((m) => ({ default: m.Sistema })));
 const PainelAdmin = lazy(() => import("./paginas/Painel").then((m) => ({ default: m.PainelAdmin })));
 
 export function paginaInicial(papel?: Papel) {
@@ -79,7 +80,7 @@ export function App() {
         <Route path="/respostas" element={<Para papeis={EQUIPA}><Respostas /></Para>} />
         <Route path="/painel" element={<Para papeis={["admin"]}><Suspense fallback={<Carregar />}><PainelAdmin /></Suspense></Para>} />
         <Route path="/admin" element={<Para papeis={["admin"]}><Administracao /></Para>} />
-        <Route path="/sistema" element={<Para papeis={["admin"]}><Sistema /></Para>} />
+        <Route path="/sistema" element={<Para papeis={["admin"]}><Suspense fallback={<Carregar />}><Sistema /></Suspense></Para>} />
         <Route path="/auditoria" element={<Para papeis={["admin"]}><Auditoria /></Para>} />
         <Route path="*" element={<Vazio><h1 className="h2">Página não encontrada</h1><p>O endereço não existe ou foi mudado.</p></Vazio>} />
       </Route>

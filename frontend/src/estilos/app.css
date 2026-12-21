@@ -358,7 +358,8 @@ p.estado-vazio { flex-direction: row; }
 }
 
 /* ---------- sistema (diagrama ao vivo, como o diagrama de arquitetura) ---------- */
-.arquitetura { --lb: #e6f1fb; --lb-borda: #185fa5; --lb-texto: #0c447c;
+.arquitetura { --rd: #fdf0f4; --rd-borda: #9d174d; --rd-texto: #831843;
+  --lb: #e6f1fb; --lb-borda: #185fa5; --lb-texto: #0c447c;
   --fe: #f1f1f5; --fe-borda: #6b6b80; --fe-texto: #3d3d4f;
   --be: #e1f5ee; --be-borda: #0f6e56; --be-texto: #085041;
   --ia: #e8f9fd; --ia-borda: #0e7490; --ia-texto: #155e75;
@@ -381,6 +382,8 @@ p.estado-vazio { flex-direction: row; }
 .zona-fe { border-color: var(--fe-borda); } .zona-fe h2 { color: var(--fe-texto); } .zona-fe .peca { background: var(--fe); border-color: #d9d9e3; }
 .zona-be { border-color: var(--be-borda); } .zona-be h2 { color: var(--be-texto); } .zona-be .peca { background: var(--be); border-color: #a9dcc9; }
 .zona-ia { border-color: var(--ia-borda); } .zona-ia h2 { color: var(--ia-texto); } .zona-ia .peca { background: var(--ia); border-color: #a5e3ef; }
+.zona-redis { border-color: var(--rd-borda); } .zona-redis h2 { color: var(--rd-texto); } .zona-redis .peca { background: var(--rd); border-color: #f3c6d6; }
+.zona-redis .zona-pecas { grid-template-columns: 1fr; }
 .zona-bd { border-color: var(--bd-borda); } .zona-bd h2 { color: var(--bd-texto); } .zona-bd .peca { background: var(--bd); border-color: #eed3a6; }
 
 .ligacao { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; color: var(--ink-muted); }
@@ -446,3 +449,21 @@ textarea.textarea-curta { min-height: 64px; }
 .aviso-opcao input:checked::after { transform: translateX(16px); }
 .aviso-opcao input:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
 @media (max-width: 860px) { .conta-grelha { grid-template-columns: 1fr; } }
+
+/* ---------- «Carregar mais» ---------- */
+.carregar-mais { display: flex; justify-content: center; padding: var(--space-3) 0; }
+
+/* ---------- Sistema: métricas medidas no servidor e diagnóstico ---------- */
+.peca-metricas { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.peca-metricas strong { color: var(--ink); font-family: var(--font-mono); font-weight: 500; }
+.com-erros, .com-erros strong { color: var(--danger-ink) !important; }
+.carga-instancias { margin-bottom: var(--space-4); display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); text-align: left; }
+.carga-instancias .tabela { width: 100%; }
+.carga-instancias .linha-entre .h3 { margin: 0; }
+.carga-instancias .tabela td:first-child { font-weight: 600; }
+.grafico-carga { width: 100%; min-height: 220px; }
+.diagnostico { margin-bottom: var(--space-4); }
+.diagnostico summary { cursor: pointer; font: 600 15px/22px var(--font-display); }
+.diagnostico summary:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; border-radius: var(--radius-sm); }
+.diagnostico ol { margin: var(--space-2) 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.diagnostico .mono { display: inline-block; min-width: 140px; color: var(--ink-muted); }
