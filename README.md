@@ -35,6 +35,7 @@ docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAM
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/004-substituir-artigos-demo.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/005-conta.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/006-indices.sql
+docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/007-pesquisa-texto.sql
 docker compose up -d --build
 ```
 
@@ -64,6 +65,8 @@ Todas usam a password `Sinapse2026!`. Os nomes e os pedidos são fictícios.
 
 - **Recuperação automática.** Todos os serviços têm `restart: on-failure` e uma verificação de saúde. Um container que termina com erro volta a arrancar; um que fica ligado mas deixa de responder (3 verificações falhadas) é reiniciado pelo controlador. Os que são desligados ou pausados à mão (na secção Sistema ou com `docker compose stop`) ficam como estão, e nada arranca sozinho quando o Docker abre.
 - **Capacidade.** Cada API e cada instância da IA corre com 2 processos. O nginx comprime as respostas (gzip).
+- **Redis (tempo real, cache e métricas).** As escritas em pedidos, mensagens e avisos publicam um evento depois do commit, e cada processo do backend tem uma só ligação ao Redis que avisa os browsers ligados (sem consultar a base de dados de 3 em 3 s). Categorias, artigos e respostas-modelo ficam em cache e a cache é limpa logo que mudam. Cada API e cada IA regista pedidos, erros e tempo de resposta por minuto, durante 1 hora, e a secção Sistema mostra-os. Se o Redis cair, tudo continua a funcionar: o tempo real volta a consultar a base de dados, a cache é ignorada e as métricas param.
+- **Listas e pesquisa.** As listas longas (os meus pedidos, fila, quadro, utilizadores, auditoria) chegam em páginas de 25, com «Carregar mais». A pesquisa de pedidos e artigos usa o índice de texto do MySQL (FULLTEXT): palavras com 3 ou mais letras, também pelo início («mood» encontra «Moodle»).
 - **Tentativas de login.** 5 passwords erradas seguidas na mesma conta, ou 30 vindas do mesmo IP, bloqueiam novas tentativas durante 15 minutos (resposta 429). Fica registado na auditoria como `login_bloqueado`.
 - **Cópias de segurança.** O serviço `backup` faz uma cópia da base de dados ao arrancar e depois de 24 em 24 h, a partir da réplica. Guarda as 7 últimas diárias e 4 semanais em `BACKUP_DIR` (no `.env`; por omissão `./backups`, fora do Git). Para ter uma cópia fora do computador, aponte `BACKUP_DIR` para uma pasta do OneDrive.
   - Ver as cópias: `ls backups/diarias backups/semanais`; ver o registo: `docker compose logs backup`.
