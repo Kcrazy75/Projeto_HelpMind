@@ -446,3 +446,6 @@ textarea.textarea-curta { min-height: 64px; }
 .aviso-opcao input:checked::after { transform: translateX(16px); }
 .aviso-opcao input:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
 @media (max-width: 860px) { .conta-grelha { grid-template-columns: 1fr; } }
+
+/* ---------- «Carregar mais» ---------- */
+.carregar-mais { display: flex; justify-content: center; padding: var(--space-3) 0; }

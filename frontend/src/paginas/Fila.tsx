@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { LayoutGrid, List } from "lucide-react";
 import { api, query } from "../api/cliente";
 import type { Estado, Ticket } from "../api/tipos";
@@ -10,6 +10,7 @@ import { useCategorias } from "../componentes/dados";
 import { useAvisar } from "../componentes/Avisos";
 import { CartaoPedido } from "../componentes/CartaoPedido";
 import { Botao, Cabecalho, Carregar, Erro, PrioridadeBadge, Vazio } from "../componentes/ui";
+import { CarregarMais, POR_PAGINA, usePaginas } from "../componentes/paginas";
 
 const COLUNAS: [Estado, string][] = [
   ["aberto", "Por atribuir"],
@@ -29,29 +30,22 @@ export function Fila() {
   const categorias = useCategorias();
   const [vista, setVista] = useState<"quadro" | "lista">(() => (localStorage.getItem("sn_vista_fila") as "quadro" | "lista") || "quadro");
   const [f, setF] = useState<Filtros>({ atribuicao: agente ? "eu" : "", departamento_id: "", urgencia: "", q: "", estado: ESTADOS_ATIVOS, ordem: "prioridade" });
-  const [arrastado, setArrastado] = useState<number | null>(null);
+  const [arrastado, setArrastado] = useState<Ticket | null>(null);
   const [sobre, setSobre] = useState<Estado | null>(null);
   const [distribuir, setDistribuir] = useState<string | null>(null);
 
-  const estados = vista === "quadro" ? "aberto,atribuido,a_aguardar,resolvido" : f.estado;
-  // No quadro, "Por atribuir" mostra sempre a fila (sem agente), mesmo com o filtro "Atribuídos a mim".
-  const pedidos = useQuery({
-    queryKey: ["tickets", "fila", vista, f, estados],
-    queryFn: async () => {
-      const base = { estado: estados, departamento_id: f.departamento_id, urgencia: f.urgencia, q: f.q, ordem: vista === "quadro" ? "prioridade" : f.ordem };
-      const lista = await api<Ticket[]>("/tickets" + query({ ...base, agente: f.atribuicao }));
-      if (vista !== "quadro" || f.atribuicao !== "eu") return lista;
-      const fila = await api<Ticket[]>("/tickets" + query({ ...base, estado: "aberto", agente: "nenhum" }));
-      return [...fila, ...lista.filter((t) => t.estado !== "aberto")];
-    },
-  });
+  // Vista de lista: uma lista em páginas de 25. No quadro, cada coluna carrega as suas (ColunaQuadro).
+  const base = { departamento_id: f.departamento_id, urgencia: f.urgencia, q: f.q };
+  const lista = usePaginas<Ticket>(["tickets", "fila", "lista", f],
+    (desde) => "/tickets" + query({ ...base, estado: f.estado, ordem: f.ordem, agente: f.atribuicao, limite: POR_PAGINA, desde }),
+    { enabled: vista === "lista" });
 
   function mudar<K extends keyof Filtros>(k: K, v: Filtros[K]) { setF((x) => ({ ...x, [k]: v })); }
   function mudarVista(v: "quadro" | "lista") { setVista(v); try { localStorage.setItem("sn_vista_fila", v); } catch { /* ignora */ } }
 
-  async function mover(id: number, estado: Estado) {
-    const t = pedidos.data?.find((x) => x.id === id);
-    if (!t || t.estado === estado) return;
+  async function mover(t: Ticket, estado: Estado) {
+    const id = t.id;
+    if (t.estado === estado) return;
     if (estado === "fechado" && !window.confirm(`Fechar o pedido #${id}? Deixa de poder receber mensagens.`)) return;
     try {
       await api(`/tickets/${id}`, { metodo: "PATCH", corpo: { estado } });
@@ -77,8 +71,7 @@ export function Fila() {
   const soltar = (estado: Estado) => (e: DragEvent) => {
     e.preventDefault();
     setSobre(null);
-    const id = Number(e.dataTransfer.getData("text/plain"));
-    if (id) mover(id, estado);
+    if (arrastado) mover(arrastado, estado);
   };
 
   return (
@@ -140,46 +133,72 @@ export function Fila() {
         )}
       </form>
 
-      {pedidos.isLoading ? <Carregar /> : pedidos.isError ? <Erro erro={pedidos.error} /> : vista === "lista" ? (
-        <section className="lista-pedidos" aria-label="Pedidos">
-          <p className="suave" aria-live="polite">{pedidos.data!.length === 1 ? "1 pedido" : `${pedidos.data!.length} pedidos`}</p>
-          {pedidos.data!.length ? pedidos.data!.map((t) => <CartaoPedido key={t.id} t={t} equipa />)
-            : <Vazio>Nenhum pedido corresponde aos filtros.</Vazio>}
-        </section>
+      {vista === "lista" ? (
+        lista.isLoading ? <Carregar /> : lista.isError ? <Erro erro={lista.error} /> : (
+          <section className="lista-pedidos" aria-label="Pedidos">
+            {lista.itens.length ? <>{lista.itens.map((t) => <CartaoPedido key={t.id} t={t} equipa />)}<CarregarMais lista={lista} /></>
+              : <Vazio>Nenhum pedido corresponde aos filtros.</Vazio>}
+          </section>
+        )
       ) : (
         <div className="quadro">
-          {COLUNAS.map(([estado, nome]) => {
-            const cartoes = pedidos.data!.filter((t) => t.estado === estado);
-            return (
-              <section key={estado} className={`coluna-quadro${sobre === estado ? " sobre" : ""}`} aria-label={nome}
-                       onDragOver={(e) => { if (arrastado) { e.preventDefault(); setSobre(estado); } }}
-                       onDragLeave={() => setSobre((s) => (s === estado ? null : s))} onDrop={soltar(estado)}>
-                <div className="coluna-topo"><h2>{nome}</h2><span className="mono suave">{cartoes.length}</span></div>
-                <div className="coluna-cartoes">
-                  {cartoes.map((t) => (
-                    <article key={t.id} className="cartao-quadro" draggable
-                             onDragStart={(e) => { e.dataTransfer.setData("text/plain", String(t.id)); setArrastado(t.id); }}
-                             onDragEnd={() => { setArrastado(null); setSobre(null); }}
-                             onDoubleClick={() => navegar(`/pedidos/${t.id}`)}>
-                      <div className="linha-entre"><span className="mono suave">#{t.id}</span><PrioridadeBadge urgencia={t.urgencia} curta /></div>
-                      <Link to={`/pedidos/${t.id}`} className="cartao-quadro-titulo">{t.assunto}</Link>
-                      <div className="linha-entre suave pequeno">
-                        <span>{t.agente_nome || t.autor_nome}</span><span>{quando(t.atualizado_em)}</span>
-                      </div>
-                      <label className="sr-only" htmlFor={`mover-${t.id}`}>Mover pedido #{t.id} para</label>
-                      <select id={`mover-${t.id}`} className="mover" value={t.estado} onChange={(e) => mover(t.id, e.target.value as Estado)}>
-                        {COLUNAS.map(([e, n]) => <option key={e} value={e}>{n}</option>)}
-                        <option value="fechado">Fechado</option>
-                      </select>
-                    </article>
-                  ))}
-                  {!cartoes.length && <p className="coluna-vazia">Sem pedidos</p>}
-                </div>
-              </section>
-            );
-          })}
+          {COLUNAS.map(([estado, nome]) => (
+            // «Por atribuir» mostra sempre a fila (sem agente), mesmo com o filtro «Atribuídos a mim»
+            <ColunaQuadro key={estado} estado={estado} nome={nome} f={f}
+                          agente={estado === "aberto" && f.atribuicao === "eu" ? "nenhum" : f.atribuicao}
+                          sobre={sobre === estado} arrastando={!!arrastado}
+                          aoEntrar={() => setSobre(estado)} aoSair={() => setSobre((x) => (x === estado ? null : x))}
+                          aoSoltar={soltar(estado)} aoArrastar={setArrastado}
+                          aoTerminar={() => { setArrastado(null); setSobre(null); }}
+                          aoAbrir={(id) => navegar(`/pedidos/${id}`)} mover={mover} />
+          ))}
         </div>
       )}
     </div>
+  );
+}
+
+
+interface PropsColuna {
+  estado: Estado; nome: string; f: Filtros; agente: string; sobre: boolean; arrastando: boolean;
+  aoEntrar: () => void; aoSair: () => void; aoSoltar: (e: DragEvent) => void;
+  aoArrastar: (t: Ticket) => void; aoTerminar: () => void; aoAbrir: (id: number) => void;
+  mover: (t: Ticket, estado: Estado) => void;
+}
+
+/** Uma coluna do quadro, com as suas páginas de 25 pedidos (por prioridade). */
+function ColunaQuadro({ estado, nome, f, agente, sobre, arrastando, aoEntrar, aoSair, aoSoltar, aoArrastar, aoTerminar, aoAbrir, mover }: PropsColuna) {
+  const cartoes = usePaginas<Ticket>(["tickets", "fila", "quadro", estado, f, agente],
+    (desde) => "/tickets" + query({ estado, departamento_id: f.departamento_id, urgencia: f.urgencia, q: f.q,
+                                    ordem: "prioridade", agente, limite: POR_PAGINA, desde }));
+  return (
+    <section className={`coluna-quadro${sobre ? " sobre" : ""}`} aria-label={nome}
+             onDragOver={(e) => { if (arrastando) { e.preventDefault(); aoEntrar(); } }}
+             onDragLeave={aoSair} onDrop={aoSoltar}>
+      <div className="coluna-topo"><h2>{nome}</h2><span className="mono suave">{cartoes.itens.length}{cartoes.temMais ? "+" : ""}</span></div>
+      <div className="coluna-cartoes">
+        {cartoes.isLoading && <Carregar />}
+        {cartoes.isError && <Erro erro={cartoes.error} />}
+        {cartoes.itens.map((t) => (
+          <article key={t.id} className="cartao-quadro" draggable
+                   onDragStart={(e) => { e.dataTransfer.setData("text/plain", String(t.id)); aoArrastar(t); }}
+                   onDragEnd={aoTerminar}
+                   onDoubleClick={() => aoAbrir(t.id)}>
+            <div className="linha-entre"><span className="mono suave">#{t.id}</span><PrioridadeBadge urgencia={t.urgencia} curta /></div>
+            <Link to={`/pedidos/${t.id}`} className="cartao-quadro-titulo">{t.assunto}</Link>
+            <div className="linha-entre suave pequeno">
+              <span>{t.agente_nome || t.autor_nome}</span><span>{quando(t.atualizado_em)}</span>
+            </div>
+            <label className="sr-only" htmlFor={`mover-${t.id}`}>Mover pedido #{t.id} para</label>
+            <select id={`mover-${t.id}`} className="mover" value={t.estado} onChange={(e) => mover(t, e.target.value as Estado)}>
+              {COLUNAS.map(([e, n]) => <option key={e} value={e}>{n}</option>)}
+              <option value="fechado">Fechado</option>
+            </select>
+          </article>
+        ))}
+        {!cartoes.isLoading && !cartoes.itens.length && <p className="coluna-vazia">Sem pedidos</p>}
+        <CarregarMais lista={cartoes} pequeno />
+      </div>
+    </section>
   );
 }

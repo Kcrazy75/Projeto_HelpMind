@@ -6,6 +6,7 @@ import type { Categoria, Papel, UtilizadorAdmin } from "../api/tipos";
 import { PAPEIS } from "../util";
 import { useAvisar } from "../componentes/Avisos";
 import { Botao, Cabecalho, Carregar, Erro } from "../componentes/ui";
+import { CarregarMais, POR_PAGINA, usePaginas } from "../componentes/paginas";
 
 export function Administracao() {
   return (
@@ -23,7 +24,8 @@ function Utilizadores() {
   const [q, setQ] = useState("");
   const [papel, setPapel] = useState("");
   const [edicao, setEdicao] = useState<EdicaoUtilizador | null>(null);
-  const lista = useQuery({ queryKey: ["admin-utilizadores", q, papel], queryFn: () => api<UtilizadorAdmin[]>("/admin/utilizadores" + query({ q, papel })) });
+  const lista = usePaginas<UtilizadorAdmin>(["admin-utilizadores", q, papel],
+    (desde) => "/admin/utilizadores" + query({ q, papel, limite: POR_PAGINA, desde }));
   return (
     <section className="sn-card pilha-pequena" aria-labelledby="t-utilizadores">
       <div className="linha-entre">
@@ -45,11 +47,12 @@ function Utilizadores() {
         </div>
       </div>
       {lista.isLoading ? <Carregar /> : lista.isError ? <Erro erro={lista.error} /> : (
+        <>
         <div className="tabela-scroll">
           <table className="tabela">
             <thead><tr><th>Nome</th><th>Papel</th><th>Categoria e horário</th><th>Estado</th><th><span className="sr-only">Ações</span></th></tr></thead>
             <tbody>
-              {lista.data!.map((x) => (
+              {lista.itens.map((x) => (
                 <tr key={x.id} className={x.ativo ? "" : "inativo"}>
                   <td><strong>{x.nome}</strong><br /><span className="suave pequeno">{x.email}</span></td>
                   <td>{PAPEIS[x.papel]}</td>
@@ -60,10 +63,12 @@ function Utilizadores() {
                   <td><Botao pequeno onClick={() => setEdicao(x)} aria-label={`Editar ${x.nome}`}>Editar</Botao></td>
                 </tr>
               ))}
-              {!lista.data!.length && <tr><td colSpan={5} className="suave">Nenhum utilizador encontrado.</td></tr>}
+              {!lista.itens.length && <tr><td colSpan={5} className="suave">Nenhum utilizador encontrado.</td></tr>}
             </tbody>
           </table>
         </div>
+          <CarregarMais lista={lista} />
+        </>
       )}
     </section>
   );

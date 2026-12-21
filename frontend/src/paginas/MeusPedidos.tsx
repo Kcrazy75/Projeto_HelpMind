@@ -6,6 +6,7 @@ import { api, query } from "../api/cliente";
 import type { Artigo, Ticket } from "../api/tipos";
 import { useEu } from "../sessao";
 import { cumprimento, ESTADOS_ATIVOS } from "../util";
+import { CarregarMais, POR_PAGINA, usePaginas } from "../componentes/paginas";
 import { CartaoPedido } from "../componentes/CartaoPedido";
 import { Cabecalho, Carregar, Erro, Vazio } from "../componentes/ui";
 
@@ -22,11 +23,10 @@ export function MeusPedidos() {
   const [estado, setEstado] = useState<string>(ESTADOS_ATIVOS);
   const [q, setQ] = useState("");
   const [procura, setProcura] = useState("");
-  const todos = useQuery({ queryKey: ["tickets", "meus", "todos"], queryFn: () => api<Ticket[]>("/tickets") });
-  const lista = useQuery({
-    queryKey: ["tickets", "meus", estado, q],
-    queryFn: () => api<Ticket[]>("/tickets" + query({ estado, q })),
-  });
+  // Os números dos filtros vêm de uma contagem no servidor; a lista vem em páginas de 25
+  const contagem = useQuery({ queryKey: ["tickets", "meus", "contagem"], queryFn: () => api<Record<string, number>>("/tickets/contagem") });
+  const lista = usePaginas<Ticket>(["tickets", "meus", estado, q],
+    (desde) => "/tickets" + query({ estado, q, limite: POR_PAGINA, desde }));
   const populares = useQuery({
     queryKey: ["artigos", "populares"],
     queryFn: () => api<Artigo[]>("/artigos"),
@@ -34,7 +34,8 @@ export function MeusPedidos() {
     staleTime: 60_000,
   });
 
-  const contar = (estados: string) => (todos.data || []).filter((t) => !estados || estados.split(",").includes(t.estado)).length;
+  const contar = (estados: string) => Object.entries(contagem.data || {})
+    .filter(([e]) => !estados || estados.split(",").includes(e)).reduce((soma, [, n]) => soma + n, 0);
   const primeiroNome = eu.nome.split(" ")[0];
 
   function procurar(ev: FormEvent) {
@@ -50,7 +51,7 @@ export function MeusPedidos() {
       <div className="filtros-pilula" role="group" aria-label="Filtrar pedidos por estado">
         {FILTROS.map(([valor, nome]) => (
           <button key={nome} className="pilula" aria-pressed={estado === valor} onClick={() => setEstado(valor)}>
-            {nome}{todos.data ? ` · ${contar(valor)}` : ""}
+            {nome}{contagem.data ? ` · ${contar(valor)}` : ""}
           </button>
         ))}
         <label className="sr-only" htmlFor="q-meus">Pesquisar nos meus pedidos</label>
@@ -61,7 +62,7 @@ export function MeusPedidos() {
       <div className="duas-colunas">
         <section aria-label="Lista de pedidos" className="coluna-principal lista-pedidos">
           {lista.isLoading ? <Carregar /> : lista.isError ? <Erro erro={lista.error} /> :
-            lista.data!.length ? lista.data!.map((t) => <CartaoPedido key={t.id} t={t} />) : (
+            lista.itens.length ? <>{lista.itens.map((t) => <CartaoPedido key={t.id} t={t} />)}<CarregarMais lista={lista} /></> : (
               <Vazio>
                 <p>{q || estado !== ESTADOS_ATIVOS ? "Nenhum pedido corresponde ao filtro." : "Não tem pedidos em curso."}</p>
                 <Link to="/novo" className="sn-btn sn-btn-primary">Fazer um pedido</Link>
