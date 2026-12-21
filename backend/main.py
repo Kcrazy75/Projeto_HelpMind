@@ -490,7 +490,7 @@ def login(dados: Login, request: Request):
     if _login_bloqueado(email, _ip(request)):
         auditar(request, None, "login_bloqueado", email)
         raise HTTPException(429, f"Demasiadas tentativas falhadas. Por segurança, espere até {JANELA_MIN} minutos "
-                                 "e tente de novo, ou recupere a password.")
+                                 "e tente de novo. Se não se lembrar da password, peça ajuda ao administrador.")
     u = db.ler_um("SELECT id, nome, email, papel, password_hash, ativo "
                   "FROM utilizadores WHERE email = :e", e=email)
     if u is None:
