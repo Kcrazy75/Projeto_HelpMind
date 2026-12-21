@@ -1,7 +1,7 @@
 /* Tempo real: lê o fluxo de Server-Sent Events de /api/eventos.
-   Usa fetch (e não EventSource) para enviar o token no cabeçalho Authorization,
-   em vez de o pôr no endereço, onde ficaria nos registos do servidor. */
-import { obterToken, registarNo } from "./cliente";
+   A sessão vai no cookie (HttpOnly). Usa fetch em vez de EventSource para poder enviar Last-Event-ID
+   e, quando o token de acesso expira (401), renovar a sessão e voltar a ligar. */
+import { registarNo, renovarSessao } from "./cliente";
 import type { Notificacao } from "./tipos";
 
 export interface Ouvintes {
@@ -18,15 +18,20 @@ export function ligarTempoReal(ouvintes: Ouvintes) {
 
   async function ligar() {
     while (!parar) {
-      const token = obterToken();
-      if (!token) return;
       controlador = new AbortController();
       try {
-        const headers: Record<string, string> = { Authorization: "Bearer " + token, Accept: "text/event-stream" };
+        const headers: Record<string, string> = { Accept: "text/event-stream" };
         if (ultimoId) headers["Last-Event-ID"] = ultimoId;
-        const r = await fetch("/api/eventos", { headers, signal: controlador.signal, cache: "no-store" });
+        const r = await fetch("/api/eventos", { headers, signal: controlador.signal, cache: "no-store", credentials: "same-origin" });
         registarNo(r.headers.get("X-Backend-Node"));
-        if (r.status === 401) return;
+        if (r.status === 401) {
+          // Token de acesso expirado: renova e volta a ligar. Se a sessão terminou, o resto da app trata disso.
+          const u = await renovarSessao().catch(() => "sem-ligacao" as const);
+          if (u === null) return;
+          if (u === "sem-ligacao") throw new Error("sem ligação");
+          continue;
+        }
+        if (r.status === 403) return;
         if (!r.ok || !r.body) throw new Error("sem fluxo");
         ouvintes.ligado(true);
         espera = 3000;

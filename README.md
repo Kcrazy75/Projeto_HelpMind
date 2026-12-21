@@ -36,6 +36,7 @@ docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAM
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/005-conta.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/006-indices.sql
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/007-pesquisa-texto.sql
+docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < db/migracoes/008-sessoes-2fa.sql
 docker compose up -d --build
 ```
 
@@ -61,23 +62,34 @@ Todas usam a password `Sinapse2026!`. Os nomes e os pedidos são fictícios.
 | `ines.rocha@sinapse.pt`, `pedro.alves@sinapse.pt` | Agente: Serviços Académicos |
 | `admin@sinapse.pt` | Administrador |
 
+Os agentes e o administrador têm de ativar a verificação em dois passos no primeiro login (com uma app como Microsoft Authenticator ou Google Authenticator). Se perderem o acesso à app, o administrador repõe-na em «Utilizadores e categorias».
+
 ## Operação
 
 - **Recuperação automática.** Todos os serviços têm `restart: on-failure` e uma verificação de saúde. Um container que termina com erro volta a arrancar; um que fica ligado mas deixa de responder (3 verificações falhadas) é reiniciado pelo controlador. Os que são desligados ou pausados à mão (na secção Sistema ou com `docker compose stop`) ficam como estão, e nada arranca sozinho quando o Docker abre.
 - **Capacidade.** Cada API e cada instância da IA corre com 2 processos. O nginx comprime as respostas (gzip).
 - **Redis (tempo real, cache e métricas).** As escritas em pedidos, mensagens e avisos publicam um evento depois do commit, e cada processo do backend tem uma só ligação ao Redis que avisa os browsers ligados (sem consultar a base de dados de 3 em 3 s). Categorias, artigos e respostas-modelo ficam em cache e a cache é limpa logo que mudam. Cada API e cada IA regista pedidos, erros e tempo de resposta por minuto, durante 1 hora, e a secção Sistema mostra-os. Se o Redis cair, tudo continua a funcionar: o tempo real volta a consultar a base de dados, a cache é ignorada e as métricas param.
 - **Listas e pesquisa.** As listas longas (os meus pedidos, fila, quadro, utilizadores, auditoria) chegam em páginas de 25, com «Carregar mais». A pesquisa de pedidos e artigos usa o índice de texto do MySQL (FULLTEXT): palavras com 3 ou mais letras, também pelo início («mood» encontra «Moodle»).
-- **Tentativas de login.** 5 passwords erradas seguidas na mesma conta, ou 30 vindas do mesmo IP, bloqueiam novas tentativas durante 15 minutos (resposta 429). Fica registado na auditoria como `login_bloqueado`.
+- **Tentativas de login.** 5 passwords ou códigos de verificação errados seguidos na mesma conta, ou 30 vindos do mesmo IP, bloqueiam novas tentativas durante 15 minutos (resposta 429). Fica registado na auditoria como `login_bloqueado`.
 - **Cópias de segurança.** O serviço `backup` faz uma cópia da base de dados ao arrancar e depois de 24 em 24 h, a partir da réplica. Guarda as 7 últimas diárias e 4 semanais em `BACKUP_DIR` (no `.env`; por omissão `./backups`, fora do Git). Para ter uma cópia fora do computador, aponte `BACKUP_DIR` para uma pasta do OneDrive.
   - Ver as cópias: `ls backups/diarias backups/semanais`; ver o registo: `docker compose logs backup`.
   - Restaurar (substitui os dados atuais): `sh db/restaurar.sh backups/diarias/sinapse-AAAA-MM-DD_HHMM.sql.gz`.
 
+## Segurança
+
+- **Sessões.** O login fica em dois cookies `HttpOnly` (o JavaScript da página não os consegue ler, nem um script injetado): um de acesso, que dura 15 minutos, e um de renovação. A página renova o acesso sozinha enquanto a pessoa a usa. Cada sessão fica na base de dados e termina ao fim de 8 horas sem uso, 7 dias depois do login, ao sair, ao mudar a password (fecha as dos outros dispositivos) ou quando a conta é desativada. Em «A minha conta» vê-se onde a conta tem sessão aberta e pode terminar-se cada uma.
+- **Verificação em dois passos.** Obrigatória para agentes e administradores, opcional para estudantes e docentes. Os códigos de 6 dígitos seguem a norma TOTP (as apps de autenticação comuns funcionam), cada código só serve uma vez e o segredo fica cifrado na base de dados. Não há códigos de recuperação: quem perder o telemóvel pede ao administrador, que a desativa (fica na auditoria e a pessoa sai de todos os dispositivos).
+- **Pedidos de outros sites.** Os cookies são `SameSite=Strict` e a API recusa escritas cuja origem não seja o próprio site.
+- **Cabeçalhos.** O nginx envia uma Content-Security-Policy (só scripts, estilos e imagens do próprio site), `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`. O HSTS só é enviado com `AMBIENTE=producao` no `.env`.
+- **Secção Sistema.** Cada ação sobre um container pede o código da verificação em dois passos. Com `AMBIENTE=producao`, a interface só permite reiniciar serviços.
+
 ### Testes de carga
 
-Cenário em `carga/cenario.js` (k6): 50 utilizadores em simultâneo durante 5 minutos e depois um pico de 300 durante 2 minutos (85 % estudantes, 15 % agentes). Falha se mais de 1 % dos pedidos der erro, ou se 5 % das leituras demorarem mais de 0,8 s.
+Cenário em `carga/cenario.js` (k6): 50 utilizadores em simultâneo durante 5 minutos e depois um pico de 300 durante 2 minutos (85 % estudantes, 15 % agentes). Falha se mais de 1 % dos pedidos der erro, ou se 5 % das leituras demorarem mais de 0,8 s. Cada utilizador virtual faz login como num browser (sessão em cookies) e os agentes respondem ao código da verificação em dois passos.
 
 ```bash
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < carga/preparar.sql   # contas de teste
+docker compose exec backend1 python carga_2fa.py                                                          # 2FA dos agentes de teste
 docker compose --profile carga run --rm k6                                                                # ~10 minutos
 docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < carga/limpar.sql      # apaga tudo o que o teste criou
 ```
@@ -109,7 +121,7 @@ O resumo fica em `carga/resultados/resumo.json` (fora do Git) e a secção Siste
 - Gestão de utilizadores: criar contas, mudar papel, ativar ou desativar e redefinir a password. Os pedidos em curso de um agente desativado voltam à fila.
 - Gestão de agentes (categoria, carga máxima, horário, disponibilidade) e de categorias (criar, renomear, ativar ou desativar).
 - Registo de auditoria de todas as operações, com pesquisa, filtro por ação e exportação para CSV.
-- Sistema: diagrama da arquitetura ao vivo (load balancers, sites, APIs, IA e bases de dados), com a instância que está a servir o ecrã e a repartição da carga, e botões para ligar, desligar, pausar e retomar cada container.
+- Sistema: diagrama da arquitetura ao vivo (load balancers, sites, APIs, IA e bases de dados), com a instância que está a servir o ecrã e a repartição da carga, e botões para reiniciar, ligar, desligar, pausar e retomar cada container (cada ação pede o código da verificação em dois passos; em produção, só reiniciar).
 
 **Todos os utilizadores**
 - A minha conta: foto de perfil (cortada e gravada a 256×256 na base de dados), nome, telefone e morada, escolha dos avisos que recebe e mudança de password. O email institucional é só de leitura. A foto aparece no menu e nas mensagens dos pedidos.

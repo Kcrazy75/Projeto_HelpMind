@@ -26,7 +26,25 @@ CREATE TABLE utilizadores (
     telefone       VARCHAR(30)  NULL,
     morada         VARCHAR(255) NULL,
     avisos_desligados VARCHAR(40) NOT NULL DEFAULT '',  -- tipos de aviso que o utilizador desligou
+    totp_segredo   VARCHAR(255) NULL,                   -- verificação em dois passos (segredo cifrado)
+    totp_ativo     BOOLEAN      NOT NULL DEFAULT FALSE,
+    totp_ultimo_passo BIGINT    NULL,                   -- último código aceite (não se aceita duas vezes)
     criado_em      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Sessões de login (cookie HttpOnly): só o hash do token de renovação é guardado
+CREATE TABLE sessoes (
+    id             CHAR(32)     PRIMARY KEY,                       -- vai dentro do token de acesso
+    utilizador_id  INT          NOT NULL,
+    token_hash     CHAR(64)     NOT NULL,
+    criada_em      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ultimo_uso     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ip             VARCHAR(45)  NULL,
+    agente         VARCHAR(255) NULL,                              -- browser e sistema (User-Agent)
+    terminada_em   DATETIME     NULL,
+    UNIQUE KEY uq_sessao_token (token_hash),
+    INDEX idx_sessao_utilizador (utilizador_id, terminada_em),
+    CONSTRAINT fk_sessao_utilizador FOREIGN KEY (utilizador_id) REFERENCES utilizadores(id) ON DELETE CASCADE
 );
 
 -- Fotos de perfil (256x256, WebP), numa tabela à parte para não pesarem nas listagens

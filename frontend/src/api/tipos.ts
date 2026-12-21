@@ -8,6 +8,25 @@ export interface Utilizador {
   email: string;
   papel: Papel;
   departamento_id: number | null;
+  /** Verificação em dois passos ativa. */
+  dois_passos?: boolean;
+  /** Agente ou administrador que ainda tem de ativar a verificação em dois passos. */
+  falta_2fa?: boolean;
+}
+
+export interface SessaoAberta {
+  id: string;
+  criada_em: string;
+  ultimo_uso: string;
+  ip: string | null;
+  agente: string | null;
+  atual: boolean;
+}
+
+export interface Inicio2FA {
+  segredo: string;
+  uri: string;
+  qr_svg: string;
 }
 
 export type TipoAviso = "resposta" | "estado" | "atribuido";
@@ -146,6 +165,7 @@ export interface UtilizadorAdmin {
   hora_inicio: string | null;
   hora_fim: string | null;
   disponivel: boolean | null;
+  dois_passos: boolean;
 }
 
 export interface RegistoAuditoria {

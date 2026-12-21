@@ -1,10 +1,11 @@
-/* A minha conta: foto, dados pessoais, avisos e password. Para todos os papéis. */
+/* A minha conta: foto, dados pessoais, avisos, password, verificação em dois passos e sessões. Para todos os papéis. */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, KeyRound, Trash2 } from "lucide-react";
 import { api } from "../api/cliente";
 import type { Conta, TipoAviso, Utilizador } from "../api/tipos";
 import { useAvisar } from "../componentes/Avisos";
+import { DoisPassosConta, SessoesAbertas } from "../componentes/DoisPassos";
 import { Avatar, Botao, Cabecalho, Carregar, Erro } from "../componentes/ui";
 import { useSessao } from "../sessao";
 import { PAPEIS } from "../util";
@@ -53,10 +54,14 @@ export function MinhaConta() {
       <Erro erro={conta.error} />
       {conta.data && (
         <div className="conta-grelha">
-          <Perfil c={conta.data} />
           <div className="pilha-conta">
-            <Avisos c={conta.data} />
+            <Perfil c={conta.data} />
+            <SessoesAbertas />
+          </div>
+          <div className="pilha-conta">
+            <DoisPassosConta />
             <Password />
+            <Avisos c={conta.data} />
           </div>
         </div>
       )}
@@ -84,10 +89,10 @@ function Perfil({ c }: { c: Conta }) {
     setErro(null);
     setOcupado(true);
     try {
-      const r = await api<{ token: string; utilizador: Utilizador }>("/conta", {
+      const r = await api<{ utilizador: Utilizador }>("/conta", {
         metodo: "PATCH", corpo: { nome: nome.trim(), telefone: telefone.trim(), morada: morada.trim() },
       });
-      atualizar(r.token, r.utilizador);
+      atualizar(r.utilizador);
       await cliente.invalidateQueries({ queryKey: ["conta"] });
       avisar({ titulo: "Dados guardados.", tom: "sucesso" });
     } catch (x) {
@@ -231,6 +236,7 @@ function Avisos({ c }: { c: Conta }) {
 
 function Password() {
   const avisar = useAvisar();
+  const cliente = useQueryClient();
   const [atual, setAtual] = useState("");
   const [nova, setNova] = useState("");
   const [repetir, setRepetir] = useState("");
@@ -246,7 +252,8 @@ function Password() {
     try {
       await api("/conta/password", { metodo: "POST", corpo: { atual, nova } });
       setAtual(""); setNova(""); setRepetir("");
-      avisar({ titulo: "Password alterada.", tom: "sucesso" });
+      cliente.invalidateQueries({ queryKey: ["sessoes"] });
+      avisar({ titulo: "Password alterada. As sessões noutros dispositivos foram terminadas.", tom: "sucesso" });
     } catch (x) {
       setErro(x);
     } finally {

@@ -15,6 +15,7 @@ import { Respostas } from "./paginas/Respostas";
 import { Administracao } from "./paginas/Administracao";
 import { Auditoria } from "./paginas/Auditoria";
 import { MinhaConta } from "./paginas/Conta";
+import { ConfigurarDoisPassos } from "./paginas/ConfigurarDoisPassos";
 
 // O painel traz a biblioteca de gráficos: só é descarregado quando um administrador o abre.
 // A secção Sistema também usa a biblioteca de gráficos: só é descarregada quando um administrador a abre.
@@ -56,11 +57,23 @@ export function App() {
     window.scrollTo(0, 0);
   }, [local.pathname]);
 
+  if (utilizador === undefined) {
+    return <div className="arranque"><Carregar texto="A abrir o Sinapse…" /></div>;
+  }
+
   if (!utilizador) {
     return (
       <Routes>
         <Route path="/entrar" element={<Entrar />} />
         <Route path="*" element={<Navigate to="/entrar" replace state={{ depois: local.pathname }} />} />
+      </Routes>
+    );
+  }
+
+  if (utilizador.falta_2fa) {
+    return (
+      <Routes>
+        <Route path="*" element={<ConfigurarDoisPassos />} />
       </Routes>
     );
   }

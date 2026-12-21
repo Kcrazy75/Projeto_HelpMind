@@ -1,34 +1,51 @@
 /* Cliente da API: todas as chamadas vão para /api/..., que o nginx reparte pelos 2 backends. */
 
-const CHAVE_TOKEN = "sn_token";
-const CHAVE_UTILIZADOR = "sn_utilizador";
-
-let token: string | null = null;
-try {
-  token = localStorage.getItem(CHAVE_TOKEN);
-} catch {
-  /* armazenamento do browser indisponível */
-}
+/* A sessão vive em cookies HttpOnly que o JavaScript não consegue ler (nem um script injetado):
+   - sn_acesso (15 min) vai sozinho em cada pedido a /api;
+   - sn_sessao só serve para pedir um sn_acesso novo em /api/auth/renovar.
+   Quando a API responde 401, o cliente renova uma vez e repete o pedido. */
+import type { Utilizador } from "./tipos";
 
 type Ouvinte = (no: string) => void;
 const ouvintesNo = new Set<Ouvinte>();
 let aoExpirar: () => void = () => {};
+let aoRenovar: (u: Utilizador) => void = () => {};
+let comSessao = false;
 
-export function definirToken(novo: string | null) {
-  token = novo;
-  try {
-    if (novo) localStorage.setItem(CHAVE_TOKEN, novo);
-    else {
-      localStorage.removeItem(CHAVE_TOKEN);
-      localStorage.removeItem(CHAVE_UTILIZADOR);
-    }
-  } catch {
-    /* ignora */
-  }
+/** O frontend julga ter sessão iniciada? (decide se um 401 é «sessão expirou» ou «password errada»). */
+export function marcarSessao(ativa: boolean) {
+  comSessao = ativa;
 }
 
-export const obterToken = () => token;
-export const CHAVES_SESSAO = { CHAVE_TOKEN, CHAVE_UTILIZADOR };
+// Tokens guardados no browser por versões antigas: deixam de ser usados e são apagados.
+try {
+  localStorage.removeItem("sn_token");
+  localStorage.removeItem("sn_utilizador");
+} catch {
+  /* armazenamento do browser indisponível */
+}
+
+let renovacao: Promise<Utilizador | null> | null = null;
+
+/** Pede um token de acesso novo. Vários pedidos com 401 ao mesmo tempo partilham a mesma renovação.
+    Devolve o utilizador, ou null se a sessão terminou. Sem ligação ao servidor, lança ErroApi. */
+export function renovarSessao(): Promise<Utilizador | null> {
+  if (!renovacao) {
+    renovacao = (async () => {
+      let r: Response;
+      try {
+        r = await fetch("/api/auth/renovar", { method: "POST", credentials: "same-origin", cache: "no-store" });
+      } catch {
+        throw new ErroApi("Sem ligação ao servidor. Verifique a ligação e tente de novo.", 0);
+      }
+      registarNo(r.headers.get("X-Backend-Node"));
+      if (r.status === 401) return null;
+      if (!r.ok) throw new ErroApi(mensagemErro(null, r.status), r.status);
+      return ((await r.json()) as { utilizador: Utilizador }).utilizador;
+    })().finally(() => { renovacao = null; });
+  }
+  return renovacao;
+}
 
 /** Avisa quem quiser (rodapé) de que instância do backend respondeu. */
 export function ouvirNoBackend(f: Ouvinte) {
@@ -39,9 +56,14 @@ export function registarNo(no: string | null) {
   if (no) ouvintesNo.forEach((f) => f(no));
 }
 
-/** Chamado quando o servidor responde 401 com sessão iniciada. */
+/** Chamado quando a sessão terminou (não deu para renovar). */
 export function aoSessaoExpirar(f: () => void) {
   aoExpirar = f;
+}
+
+/** Chamado depois de uma renovação, com os dados atuais do utilizador (nome, papel, 2FA). */
+export function aoSessaoRenovada(f: (u: Utilizador) => void) {
+  aoRenovar = f;
 }
 
 const CAMPOS: Record<string, string> = {
@@ -78,14 +100,14 @@ interface Opcoes {
   sinal?: AbortSignal;
 }
 
-async function pedido(caminho: string, { metodo = "GET", corpo, cabecalhos = {}, sinal }: Opcoes = {}) {
+async function pedido(caminho: string, opcoes: Opcoes = {}, repetir = true): Promise<Response> {
+  const { metodo = "GET", corpo, cabecalhos = {}, sinal } = opcoes;
   const headers: Record<string, string> = { ...cabecalhos };
   if (corpo !== undefined) headers["Content-Type"] = "application/json";
-  if (token) headers.Authorization = "Bearer " + token;
   let resposta: Response;
   try {
     resposta = await fetch("/api" + caminho, {
-      method: metodo, headers, signal: sinal,
+      method: metodo, headers, signal: sinal, credentials: "same-origin",
       body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
     });
   } catch (e) {
@@ -93,7 +115,14 @@ async function pedido(caminho: string, { metodo = "GET", corpo, cabecalhos = {},
     throw new ErroApi("Sem ligação ao servidor. Verifique a ligação e tente de novo.", 0);
   }
   registarNo(resposta.headers.get("X-Backend-Node"));
-  if (resposta.status === 401 && token) {
+  if (resposta.status === 401 && comSessao && !caminho.startsWith("/auth/")) {
+    if (repetir) {
+      const u = await renovarSessao();
+      if (u) {
+        aoRenovar(u);
+        return pedido(caminho, opcoes, false);
+      }
+    }
     aoExpirar();
     throw new ErroApi("A sessão terminou. Entre de novo.", 401);
   }

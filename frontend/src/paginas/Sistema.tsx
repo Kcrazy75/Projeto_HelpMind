@@ -1,12 +1,13 @@
 /* Sistema: diagrama da arquitetura ao vivo e controlo dos containers (só administradores). */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, Pause, Play, Power, RotateCcw } from "lucide-react";
+import { ArrowDown, Pause, Play, Power, RefreshCw, RotateCcw } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, ouvirNoBackend } from "../api/cliente";
 import { estadoTempoReal } from "../componentes/Layout";
 import { useAvisar } from "../componentes/Avisos";
 import { Botao, Cabecalho, Carregar, Erro } from "../componentes/ui";
+import { CampoCodigo } from "../componentes/DoisPassos";
 
 type EstadoContainer = "running" | "paused" | "exited" | "restarting" | "created" | "dead" | "inexistente";
 interface Container { servico: string; nome?: string; estado: EstadoContainer; saude?: string | null; desde?: string }
@@ -21,8 +22,13 @@ interface EstadoSistema {
   ia: Record<string, string>;
   containers: Container[] | null;
   controlador: "ok" | "indisponivel";
+  ambiente?: string;
+  /** Ações que a interface permite (em produção, só «reiniciar»). */
+  acoes?: Acao[];
 }
-type Acao = "ligar" | "desligar" | "pausar" | "retomar";
+type Acao = "ligar" | "desligar" | "pausar" | "retomar" | "reiniciar";
+const VERBOS: Record<Acao, string> = { ligar: "Ligar", desligar: "Desligar", pausar: "Pausar", retomar: "Retomar", reiniciar: "Reiniciar" };
+interface Pendente { servico: string; acao: Acao; avisos: string[] }
 
 const META_FRONTEND = document.querySelector('meta[name="sn-frontend"]')?.getAttribute("content") || "";
 const FRONTEND_ID = /^\d+$/.test(META_FRONTEND) ? META_FRONTEND : "?";   // "?" se o nginx não substituiu o número
@@ -64,6 +70,19 @@ export function Sistema() {
   const cliente = useQueryClient();
   const [historico, setHistorico] = useState<string[]>([]);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [pendente, setPendente] = useState<Pendente | null>(null);
+  const [codigo, setCodigo] = useState("");
+  const [erroAcao, setErroAcao] = useState<unknown>(null);
+  const [aConfirmar, setAConfirmar] = useState(false);
+  const caixa = useRef<HTMLDialogElement>(null);
+
+  // Janela de confirmação (o <dialog> do próprio browser: prende o foco e fecha com Esc)
+  useEffect(() => {
+    const d = caixa.current;
+    if (!d) return;
+    if (pendente && !d.open) d.showModal();
+    if (!pendente && d.open) d.close();
+  }, [pendente]);
   const estado = useQuery({
     queryKey: ["sistema"], queryFn: () => api<EstadoSistema>("/sistema"),
     refetchInterval: 3000, refetchIntervalInBackground: false, retry: false,
@@ -86,26 +105,42 @@ export function Sistema() {
     return null;
   }
 
-  async function agir(servico: string, acao: Acao) {
+  const permitidas = new Set<Acao>(estado.data?.acoes ?? ["ligar", "desligar", "pausar", "retomar", "reiniciar"]);
+  const producao = estado.data?.ambiente === "producao";
+
+  /** Abre a confirmação: todas as ações pedem o código da verificação em dois passos. */
+  function agir(servico: string, acao: Acao) {
     const p = PECAS[servico];
     const par = p.par ? containers.get(p.par) : undefined;
     const parEmBaixo = !p.par || (par && par.estado !== "running");
+    const baixa = acao === "desligar" || acao === "pausar" || acao === "reiniciar";
     const avisos: string[] = [];
-    if ((acao === "desligar" || acao === "pausar") && parEmBaixo) avisos.push(`Atenção: ${p.semPar}.`);
-    if ((acao === "desligar" || acao === "pausar") && aServir.has(servico) && !parEmBaixo) {
-      avisos.push("É a instância que está a servir este ecrã; o tráfego passa para a outra.");
-    }
-    const verbo = { ligar: "Ligar", desligar: "Desligar", pausar: "Pausar", retomar: "Retomar" }[acao];
-    if ((acao === "desligar" || acao === "pausar") && !window.confirm(`${verbo} ${p.nome} (${servico})?\n\n${avisos.join("\n")}`.trim())) return;
-    setOcupado(servico);
+    if (baixa && parEmBaixo) avisos.push(acao === "reiniciar" ? `Durante alguns segundos, ${p.semPar}.` : `Atenção: ${p.semPar}.`);
+    if (baixa && aServir.has(servico) && !parEmBaixo) avisos.push("É a instância que está a servir este ecrã; o tráfego passa para a outra.");
+    setCodigo("");
+    setErroAcao(null);
+    setPendente({ servico, acao, avisos });
+  }
+
+  async function confirmar(e: FormEvent) {
+    e.preventDefault();
+    if (!pendente) return;
+    const { servico, acao } = pendente;
+    const p = PECAS[servico];
+    setErroAcao(null);
+    setAConfirmar(true);
     try {
-      await api(`/sistema/containers/${servico}/${acao}`, { metodo: "POST" });
-      avisar({ titulo: `${verbo}: ${p.nome}`, texto: "O estado atualiza-se em poucos segundos.", tom: "sucesso" });
+      await api(`/sistema/containers/${servico}/${acao}`, { metodo: "POST", corpo: { codigo } });
+      setPendente(null);
+      setOcupado(servico);
+      avisar({ titulo: `${VERBOS[acao]}: ${p.nome}`, texto: "O estado atualiza-se em poucos segundos.", tom: "sucesso" });
       window.setTimeout(() => cliente.invalidateQueries({ queryKey: ["sistema"] }), 1500);
-    } catch (e) {
-      avisar({ titulo: `Não foi possível ${verbo.toLowerCase()} ${p.nome}`, texto: (e as Error).message, tom: "erro" });
-    } finally {
       window.setTimeout(() => setOcupado(null), 1500);
+    } catch (x) {
+      setErroAcao(x);
+      setCodigo("");
+    } finally {
+      setAConfirmar(false);
     }
   }
 
@@ -143,12 +178,14 @@ export function Sistema() {
         )}
         {controlo && (
           <div className="peca-acoes">
+            {(estadoC === "running" || estadoC === "restarting") && permitidas.has("reiniciar") &&
+              <Botao pequeno variante="ghost" ocupado={ocupado === servico} onClick={() => agir(servico, "reiniciar")}><RefreshCw size={14} aria-hidden="true" />Reiniciar</Botao>}
             {estadoC === "running" && <>
-              <Botao pequeno variante="ghost" ocupado={ocupado === servico} onClick={() => agir(servico, "pausar")}><Pause size={14} aria-hidden="true" />Pausar</Botao>
-              <Botao pequeno variante="ghost" ocupado={ocupado === servico} onClick={() => agir(servico, "desligar")}><Power size={14} aria-hidden="true" />Desligar</Botao>
+              {permitidas.has("pausar") && <Botao pequeno variante="ghost" ocupado={ocupado === servico} onClick={() => agir(servico, "pausar")}><Pause size={14} aria-hidden="true" />Pausar</Botao>}
+              {permitidas.has("desligar") && <Botao pequeno variante="ghost" ocupado={ocupado === servico} onClick={() => agir(servico, "desligar")}><Power size={14} aria-hidden="true" />Desligar</Botao>}
             </>}
-            {estadoC === "paused" && <Botao pequeno ocupado={ocupado === servico} onClick={() => agir(servico, "retomar")}><RotateCcw size={14} aria-hidden="true" />Retomar</Botao>}
-            {(estadoC === "exited" || estadoC === "created" || estadoC === "dead") &&
+            {estadoC === "paused" && permitidas.has("retomar") && <Botao pequeno ocupado={ocupado === servico} onClick={() => agir(servico, "retomar")}><RotateCcw size={14} aria-hidden="true" />Retomar</Botao>}
+            {(estadoC === "exited" || estadoC === "created" || estadoC === "dead") && permitidas.has("ligar") &&
               <Botao pequeno variante="primary" ocupado={ocupado === servico} onClick={() => agir(servico, "ligar")}><Play size={14} aria-hidden="true" />Ligar</Botao>}
           </div>
         )}
@@ -169,6 +206,23 @@ export function Sistema() {
   return (
     <div className="pagina pagina-larga">
       <Cabecalho antes="Arquitetura distribuída ao vivo · atualiza a cada 3 s" titulo="Sistema" />
+      <dialog ref={caixa} className="caixa-acao" aria-labelledby="t-acao" onClose={() => setPendente(null)}>
+        {pendente && (
+          <form className="pilha-pequena" onSubmit={confirmar} noValidate>
+            <h2 id="t-acao" className="h2">{VERBOS[pendente.acao]} {PECAS[pendente.servico].nome}?</h2>
+            <p className="suave"><span className="mono">{pendente.servico}</span> · fica registado na auditoria.</p>
+            {pendente.avisos.map((a) => <p key={a} className="alerta">{a}</p>)}
+            <CampoCodigo id="codigo-acao" valor={codigo} mudar={setCodigo} rotulo="Código da verificação em dois passos" />
+            <Erro erro={erroAcao} />
+            <div className="botoes">
+              <Botao type="submit" variante={pendente.acao === "desligar" ? "danger" : "primary"} ocupado={aConfirmar} disabled={codigo.length !== 6}>
+                {VERBOS[pendente.acao]}
+              </Botao>
+              <Botao type="button" variante="ghost" onClick={() => setPendente(null)}>Cancelar</Botao>
+            </div>
+          </form>
+        )}
+      </dialog>
       {estado.isLoading ? <Carregar /> : estado.isError ? <Erro erro={estado.error} /> : (
         <>
           {estado.data!.controlador !== "ok" && (
@@ -281,7 +335,9 @@ export function Sistema() {
               <li>Tempo real: {estadoTempoReal.ligado ? "ligado" : "a ligar"} · Redis: {estado.data!.redis === "ok" ? "ligado" : "indisponível (plano B)"}</li>
             </ol>
           </details>
-          <p className="suave pequeno">Ligar e desligar fica registado na auditoria. O controlador (o serviço que fala com o Docker) não aparece aqui e não pode ser desligado pela interface.</p>
+          <p className="suave pequeno">{producao
+            ? "Ambiente de produção: só é possível reiniciar serviços (nunca desligar a base de dados). "
+            : ""}Cada ação pede o código da verificação em dois passos e fica registada na auditoria. O controlador (o serviço que fala com o Docker) não aparece aqui e não pode ser desligado pela interface.</p>
         </>
       )}
     </div>
