@@ -62,7 +62,7 @@ Todas usam a password `Sinapse2026!`. Os nomes e os pedidos são fictícios.
 | `ines.rocha@sinapse.pt`, `pedro.alves@sinapse.pt` | Agente: Serviços Académicos |
 | `admin@sinapse.pt` | Administrador |
 
-Os agentes e o administrador têm de ativar a verificação em dois passos no primeiro login (com uma app como Microsoft Authenticator ou Google Authenticator). Se perderem o acesso à app, o administrador repõe-na em «Utilizadores e categorias».
+Aos agentes e ao administrador sem verificação em dois passos aparece uma sugestão para a ativarem (com uma app como Microsoft Authenticator ou Google Authenticator). Com `DOIS_PASSOS_OBRIGATORIO=sim` no `.env`, passam a ter de a ativar no primeiro login. Se perderem o acesso à app, o administrador repõe-na em «Utilizadores e categorias».
 
 ## Operação
 
@@ -78,10 +78,10 @@ Os agentes e o administrador têm de ativar a verificação em dois passos no pr
 ## Segurança
 
 - **Sessões.** O login fica em dois cookies `HttpOnly` (o JavaScript da página não os consegue ler, nem um script injetado): um de acesso, que dura 15 minutos, e um de renovação. A página renova o acesso sozinha enquanto a pessoa a usa. Cada sessão fica na base de dados e termina ao fim de 8 horas sem uso, 7 dias depois do login, ao sair, ao mudar a password (fecha as dos outros dispositivos) ou quando a conta é desativada. Em «A minha conta» vê-se onde a conta tem sessão aberta e pode terminar-se cada uma.
-- **Verificação em dois passos.** Obrigatória para agentes e administradores, opcional para estudantes e docentes. Os códigos de 6 dígitos seguem a norma TOTP (as apps de autenticação comuns funcionam), cada código só serve uma vez e o segredo fica cifrado na base de dados. Não há códigos de recuperação: quem perder o telemóvel pede ao administrador, que a desativa (fica na auditoria e a pessoa sai de todos os dispositivos).
+- **Verificação em dois passos.** Opcional para todos. Aos agentes e administradores que não a têm aparece uma faixa a sugeri-la («Agora não» esconde-a até ao próximo login). Com `DOIS_PASSOS_OBRIGATORIO=sim` no `.env` (versão final), passa a ser obrigatória para agentes e administradores. Os códigos de 6 dígitos seguem a norma TOTP (as apps de autenticação comuns funcionam), cada código só serve uma vez e o segredo fica cifrado na base de dados. Não há códigos de recuperação: quem perder o telemóvel pede ao administrador, que a desativa (fica na auditoria e a pessoa sai de todos os dispositivos).
 - **Pedidos de outros sites.** Os cookies são `SameSite=Strict` e a API recusa escritas cuja origem não seja o próprio site.
 - **Cabeçalhos.** O nginx envia uma Content-Security-Policy (só scripts, estilos e imagens do próprio site), `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`. O HSTS só é enviado com `AMBIENTE=producao` no `.env`.
-- **Secção Sistema.** Cada ação sobre um container pede o código da verificação em dois passos. Com `AMBIENTE=producao`, a interface só permite reiniciar serviços.
+- **Secção Sistema.** Cada ação sobre um container pede o código da verificação em dois passos ou, a quem não a tem ativa, a password. Com `AMBIENTE=producao`, a interface só permite reiniciar serviços.
 
 ### Testes de carga
 
@@ -121,7 +121,7 @@ O resumo fica em `carga/resultados/resumo.json` (fora do Git) e a secção Siste
 - Gestão de utilizadores: criar contas, mudar papel, ativar ou desativar e redefinir a password. Os pedidos em curso de um agente desativado voltam à fila.
 - Gestão de agentes (categoria, carga máxima, horário, disponibilidade) e de categorias (criar, renomear, ativar ou desativar).
 - Registo de auditoria de todas as operações, com pesquisa, filtro por ação e exportação para CSV.
-- Sistema: diagrama da arquitetura ao vivo (load balancers, sites, APIs, IA e bases de dados), com a instância que está a servir o ecrã e a repartição da carga, e botões para reiniciar, ligar, desligar, pausar e retomar cada container (cada ação pede o código da verificação em dois passos; em produção, só reiniciar).
+- Sistema: diagrama da arquitetura ao vivo (load balancers, sites, APIs, IA e bases de dados), com a instância que está a servir o ecrã e a repartição da carga, e botões para reiniciar, ligar, desligar, pausar e retomar cada container (cada ação pede o código da verificação em dois passos ou a password; em produção, só reiniciar).
 
 **Todos os utilizadores**
 - A minha conta: foto de perfil (cortada e gravada a 256×256 na base de dados), nome, telefone e morada, escolha dos avisos que recebe e mudança de password. O email institucional é só de leitura. A foto aparece no menu e nas mensagens dos pedidos.

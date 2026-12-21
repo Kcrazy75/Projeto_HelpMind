@@ -497,3 +497,7 @@ textarea.textarea-curta { min-height: 64px; }
 .caixa-acao .h2 { margin: 0; }
 .caixa-acao .alerta { margin: 0; }
 .sn-badge svg { vertical-align: -1px; margin-right: 3px; }
+.faixa-2fa { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin: 0 var(--space-8) var(--space-4); padding: var(--space-3) var(--space-4); background: var(--indigo-soft); color: var(--indigo-ink); border-radius: var(--radius-md); }
+.faixa-2fa > svg { flex: none; }
+.faixa-2fa p { flex: 1 1 320px; margin: 0; }
+.faixa-2fa .botao-icone { color: inherit; }

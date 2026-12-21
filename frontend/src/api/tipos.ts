@@ -12,6 +12,10 @@ export interface Utilizador {
   dois_passos?: boolean;
   /** Agente ou administrador que ainda tem de ativar a verificação em dois passos. */
   falta_2fa?: boolean;
+  /** Equipa sem verificação em dois passos, quando ela ainda não é obrigatória: mostra a sugestão. */
+  sugerir_2fa?: boolean;
+  /** A verificação em dois passos é obrigatória para esta conta (DOIS_PASSOS_OBRIGATORIO=sim). */
+  obrigatorio_2fa?: boolean;
 }
 
 export interface SessaoAberta {

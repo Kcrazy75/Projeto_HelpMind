@@ -65,6 +65,9 @@ app = FastAPI(title="Sinapse API")
 _SEM_METRICAS = {"/eventos", "/vivo"}
 AMBIENTE = os.getenv("AMBIENTE", "desenvolvimento")
 PRODUCAO = AMBIENTE == "producao"
+# Verificação em dois passos obrigatória para agentes e administradores (versão final: DOIS_PASSOS_OBRIGATORIO=sim).
+# Enquanto estiver desligada, a interface só a sugere à equipa.
+DOIS_PASSOS_OBRIGATORIO = os.getenv("DOIS_PASSOS_OBRIGATORIO", "nao").strip().lower() in ("sim", "1", "true")
 _ESCRITAS = {"POST", "PUT", "PATCH", "DELETE"}
 POR_PAGINA = 25
 
@@ -132,6 +135,12 @@ class Login2FA(BaseModel):
 
 class Codigo2FA(BaseModel):
     codigo: str = Field(max_length=10)
+
+
+class ConfirmarAcao(BaseModel):
+    """Confirmação de uma ação sensível: o código da app, ou a password para quem não tem 2FA ativa."""
+    codigo: Optional[str] = Field(default=None, max_length=10)
+    password: Optional[str] = Field(default=None, max_length=128)
 
 
 class Desativar2FA(BaseModel):
@@ -511,8 +520,11 @@ def _info_utilizador(uid):
     info = {k: u[k] for k in ("id", "nome", "email", "papel")}
     info["departamento_id"] = _dep_agente(uid) if u["papel"] == "agente" else None
     info["dois_passos"] = bool(u["totp_ativo"])
-    # Agentes e administradores têm de ativar a verificação em dois passos
-    info["falta_2fa"] = u["papel"] in EQUIPA and not u["totp_ativo"]
+    equipa_sem_2fa = u["papel"] in EQUIPA and not u["totp_ativo"]
+    # Com DOIS_PASSOS_OBRIGATORIO, agentes e administradores têm de a ativar; sem ele, só se sugere
+    info["obrigatorio_2fa"] = u["papel"] in EQUIPA and DOIS_PASSOS_OBRIGATORIO
+    info["falta_2fa"] = equipa_sem_2fa and DOIS_PASSOS_OBRIGATORIO
+    info["sugerir_2fa"] = equipa_sem_2fa and not DOIS_PASSOS_OBRIGATORIO
     info["ativo"] = bool(u["ativo"])
     return info
 
@@ -544,7 +556,8 @@ def registo(dados: Registo, request: Request, resposta: Response):
         uid = r.lastrowid
         auditar(request, uid, "registo", email, conn)
         info = {"id": uid, "nome": nome, "email": email, "papel": "estudante", "departamento_id": None,
-                "dois_passos": False, "falta_2fa": False, "ativo": True}
+                "dois_passos": False, "falta_2fa": False, "sugerir_2fa": False,
+                "obrigatorio_2fa": False, "ativo": True}
         _abrir_sessao(request, resposta, info, conn)
     return {"utilizador": info}
 
@@ -615,6 +628,22 @@ def _validar_codigo(uid, codigo):
             return False
         executar(conn, "UPDATE utilizadores SET totp_ultimo_passo = :p WHERE id = :u", p=passo, u=uid)
     return True
+
+
+def _confirmar(request, uid, dados, contexto):
+    """Confere a confirmação de uma ação sensível: com 2FA ativa, o código; sem ela, a password."""
+    r = db.ler_um("SELECT password_hash, totp_ativo FROM utilizadores WHERE id = :u", u=uid)
+    if r is None:
+        return False
+    if r["totp_ativo"]:
+        ok = bool(dados.codigo) and _validar_codigo(uid, dados.codigo)
+        falha = "2fa_falhado"
+    else:
+        ok = bool(dados.password) and verificar_password(dados.password, r["password_hash"])
+        falha = "password_falhada"
+    if not ok:
+        auditar(request, uid, falha, contexto)
+    return ok
 
 
 @app.post("/auth/login/2fa")
@@ -734,7 +763,7 @@ def ativar_2fa(dados: Codigo2FA, request: Request, resposta: Response, u=Depends
 
 @app.post("/conta/2fa/desativar")
 def desativar_2fa(dados: Desativar2FA, request: Request, u=Depends(utilizador_atual)):
-    if u["papel"] in EQUIPA:
+    if u["papel"] in EQUIPA and DOIS_PASSOS_OBRIGATORIO:
         raise HTTPException(403, "Para agentes e administradores a verificação em dois passos é obrigatória.")
     r = db.ler_um("SELECT password_hash FROM utilizadores WHERE id = :u", u=u["id"])
     if not r or not verificar_password(dados.password, r["password_hash"]) or not _validar_codigo(u["id"], dados.codigo):
@@ -2063,15 +2092,16 @@ ACOES_PRODUCAO = {"reiniciar"}
 
 @app.post("/sistema/containers/{servico}/{acao}")
 def acao_container(servico: str, acao: Literal["reiniciar", "ligar", "desligar", "pausar", "retomar"],
-                   dados: Codigo2FA, request: Request, u=Depends(exigir_papel("admin"))):
-    """Cada ação pede o código da verificação em dois passos. Em produção só se pode reiniciar."""
+                   dados: ConfirmarAcao, request: Request, u=Depends(exigir_papel("admin"))):
+    """Cada ação pede o código da verificação em dois passos (ou a password, a quem não a tem ativa).
+    Em produção só se pode reiniciar."""
     if servico not in SERVICOS_SISTEMA:
         raise HTTPException(404, "Serviço desconhecido.")
     if PRODUCAO and acao not in ACOES_PRODUCAO:
         raise HTTPException(403, "Em produção, a interface só permite reiniciar serviços.")
-    if not _validar_codigo(u["id"], dados.codigo):
-        auditar(request, u["id"], "2fa_falhado", f"container_{acao} {servico}")
-        raise HTTPException(400, "Código da verificação em dois passos incorreto.")
+    if not _confirmar(request, u["id"], dados, f"container_{acao} {servico}"):
+        raise HTTPException(400, "Código da verificação em dois passos incorreto." if dados.codigo
+                            else "Password incorreta.")
     # Regista antes de agir: depois de desligar a db1 a auditoria já não pode ser gravada.
     auditar(request, u["id"], f"container_{acao}", servico)
     r = _controlador(f"/containers/{servico}/{acao}", "POST")

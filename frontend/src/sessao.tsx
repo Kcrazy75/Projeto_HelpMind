@@ -32,6 +32,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
 
   const entrar = useCallback((u: Utilizador) => {
     marcarSessao(true);
+    try { sessionStorage.removeItem("sn_2fa_agora_nao"); } catch { /* a sugestão de 2FA volta em cada login */ }
     cliente.clear();
     setUtilizador(u);
   }, [cliente]);

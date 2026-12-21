@@ -98,7 +98,7 @@ export function DoisPassosConta() {
   const [erro, setErro] = useState<unknown>(null);
   const [ocupado, setOcupado] = useState(false);
   if (!utilizador) return null;
-  const equipa = utilizador.papel === "agente" || utilizador.papel === "admin";
+  const obrigatoria = !!utilizador.obrigatorio_2fa;
 
   async function desativar(e: FormEvent) {
     e.preventDefault();
@@ -125,7 +125,7 @@ export function DoisPassosConta() {
       {utilizador.dois_passos ? (
         <>
           <p className="estado-2fa"><ShieldCheck size={18} aria-hidden="true" /><strong>Ativa</strong></p>
-          {equipa ? (
+          {obrigatoria ? (
             <p className="sn-help">Obrigatória para a equipa. Se perder o telemóvel, peça ao administrador para a repor.</p>
           ) : !aDesativar ? (
             <div className="botoes"><Botao variante="ghost" pequeno onClick={() => setADesativar(true)}>Desativar</Botao></div>

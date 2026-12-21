@@ -33,7 +33,7 @@ def test_acao_e_auditada_antes_de_ser_feita(cliente, monkeypatch):
     ordem = []
     monkeypatch.setattr(main, "auditar", lambda req, uid, acao, detalhe="", conn=None: ordem.append(("auditar", acao, detalhe)))
     monkeypatch.setattr(main, "_controlador", lambda caminho, metodo="GET": ordem.append(("controlador", caminho)) or {"ok": True})
-    monkeypatch.setattr(main, "_validar_codigo", lambda uid, codigo: True)
+    monkeypatch.setattr(main, "_confirmar", lambda *a: True)
     r = cliente.post("/sistema/containers/db1/desligar", json={"codigo": "123456"}, headers=cab("admin"))
     assert r.status_code == 200
     assert ordem == [("auditar", "container_desligar", "db1"), ("controlador", "/containers/db1/desligar")]
@@ -46,7 +46,7 @@ def test_servico_ou_acao_invalidos(cliente):
 
 def test_codigo_2fa_errado_nao_mexe_no_container(cliente, monkeypatch):
     monkeypatch.setattr(main, "auditar", lambda *a, **k: None)
-    monkeypatch.setattr(main, "_validar_codigo", lambda uid, codigo: False)
+    monkeypatch.setattr(main, "_confirmar", lambda *a: False)
     monkeypatch.setattr(main, "_controlador", lambda *a, **k: pytest.fail("não devia chamar o controlador"))
     r = cliente.post("/sistema/containers/backend1/reiniciar", json={"codigo": "000000"}, headers=cab("admin"))
     assert r.status_code == 400
@@ -54,6 +54,26 @@ def test_codigo_2fa_errado_nao_mexe_no_container(cliente, monkeypatch):
 
 def test_em_producao_so_se_reinicia(cliente, monkeypatch):
     monkeypatch.setattr(main, "PRODUCAO", True)
-    monkeypatch.setattr(main, "_validar_codigo", lambda uid, codigo: pytest.fail("não devia chegar ao código"))
+    monkeypatch.setattr(main, "_confirmar", lambda *a: pytest.fail("não devia chegar à confirmação"))
     r = cliente.post("/sistema/containers/db1/desligar", json={"codigo": "123456"}, headers=cab("admin"))
     assert r.status_code == 403
+
+
+def test_sem_2fa_a_acao_pede_a_password(monkeypatch):
+    from seguranca import hash_password
+    auditado = []
+    monkeypatch.setattr(main, "auditar", lambda req, uid, acao, detalhe="", conn=None: auditado.append(acao))
+    monkeypatch.setattr(main.db, "ler_um", lambda sql, **p: {"password_hash": hash_password("certa-123"), "totp_ativo": False})
+    monkeypatch.setattr(main, "_validar_codigo", lambda *a: pytest.fail("sem 2FA não se confere código"))
+    assert main._confirmar(None, 1, main.ConfirmarAcao(password="certa-123"), "x") is True
+    assert main._confirmar(None, 1, main.ConfirmarAcao(password="errada"), "x") is False
+    assert main._confirmar(None, 1, main.ConfirmarAcao(codigo="123456"), "x") is False
+    assert auditado == ["password_falhada", "password_falhada"]
+
+
+def test_com_2fa_a_password_nao_chega(monkeypatch):
+    monkeypatch.setattr(main, "auditar", lambda *a, **k: None)
+    monkeypatch.setattr(main.db, "ler_um", lambda sql, **p: {"password_hash": "x", "totp_ativo": True})
+    monkeypatch.setattr(main, "_validar_codigo", lambda uid, codigo: codigo == "654321")
+    assert main._confirmar(None, 1, main.ConfirmarAcao(password="qualquer"), "x") is False
+    assert main._confirmar(None, 1, main.ConfirmarAcao(codigo="654321"), "x") is True
