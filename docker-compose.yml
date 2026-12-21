@@ -75,6 +75,7 @@ services:
       LIMIAR_CONFIANCA: "0.5"
       CONTROLADOR_URL: http://controlador:8002
       REDIS_URL: redis://redis:6379/0
+      AMBIENTE: ${AMBIENTE:-desenvolvimento}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/vivo', timeout=3)"]
       interval: 10s
@@ -97,6 +98,7 @@ services:
       LIMIAR_CONFIANCA: "0.5"
       CONTROLADOR_URL: http://controlador:8002
       REDIS_URL: redis://redis:6379/0
+      AMBIENTE: ${AMBIENTE:-desenvolvimento}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/vivo', timeout=3)"]
       interval: 10s

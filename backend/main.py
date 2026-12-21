@@ -560,14 +560,13 @@ def _login_bloqueado(email, ip):
         with db.primaria.connect() as conn:
             conta = executar(conn, f"""
                 SELECT COUNT(*) FROM auditoria
-                WHERE acao = 'login_falhado' AND detalhe = :e
+                WHERE acao IN ('login_falhado', '2fa_falhado') AND detalhe = :e
                   AND criado_em > NOW() - INTERVAL {JANELA_MIN} MINUTE
-                  AND id > COALESCE((SELECT MAX(id) FROM auditoria WHERE acao = 'login' AND detalhe = :e), 0)""".replace(
-                    "acao = 'login_falhado'", "acao IN ('login_falhado', '2fa_falhado')"),
+                  AND id > COALESCE((SELECT MAX(id) FROM auditoria WHERE acao = 'login' AND detalhe = :e), 0)""",
                 e=email).scalar()
             por_ip = executar(conn, f"""
                 SELECT COUNT(*) FROM auditoria
-                WHERE acao = 'login_falhado' AND ip = :ip
+                WHERE acao IN ('login_falhado', '2fa_falhado') AND ip = :ip
                   AND criado_em > NOW() - INTERVAL {JANELA_MIN} MINUTE""", ip=ip).scalar() if ip else 0
         return conta >= LIMITE_CONTA or por_ip >= LIMITE_IP
     except Exception:
