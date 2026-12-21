@@ -13,3 +13,6 @@ frontend/dist/
 
 # cópias de segurança da base de dados (podem conter dados pessoais)
 backups/
+
+# resultados dos testes de carga
+carga/resultados/

@@ -229,6 +229,18 @@ services:
       db2:
         condition: service_healthy
 
+  # ---------- Testes de carga (só corre quando pedido) ----------
+  #   docker compose --profile carga run --rm k6       (ver carga/cenario.js)
+  k6:
+    image: grafana/k6:0.54.0
+    profiles: ["carga"]
+    environment:
+      BASE_URL: https://nginx1
+    volumes:
+      - ./carga:/carga:ro
+      - ./carga/resultados:/resultados
+    command: ["run", "--summary-export=/resultados/resumo.json", "/carga/cenario.js"]
+
 volumes:
   db1_data:
   db2_data:
