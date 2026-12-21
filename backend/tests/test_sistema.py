@@ -33,11 +33,27 @@ def test_acao_e_auditada_antes_de_ser_feita(cliente, monkeypatch):
     ordem = []
     monkeypatch.setattr(main, "auditar", lambda req, uid, acao, detalhe="", conn=None: ordem.append(("auditar", acao, detalhe)))
     monkeypatch.setattr(main, "_controlador", lambda caminho, metodo="GET": ordem.append(("controlador", caminho)) or {"ok": True})
-    r = cliente.post("/sistema/containers/db1/desligar", headers=cab("admin"))
+    monkeypatch.setattr(main, "_validar_codigo", lambda uid, codigo: True)
+    r = cliente.post("/sistema/containers/db1/desligar", json={"codigo": "123456"}, headers=cab("admin"))
     assert r.status_code == 200
     assert ordem == [("auditar", "container_desligar", "db1"), ("controlador", "/containers/db1/desligar")]
 
 
 def test_servico_ou_acao_invalidos(cliente):
-    assert cliente.post("/sistema/containers/controlador/desligar", headers=cab("admin")).status_code == 404
-    assert cliente.post("/sistema/containers/backend1/apagar", headers=cab("admin")).status_code == 422
+    assert cliente.post("/sistema/containers/controlador/desligar", json={"codigo": "1"}, headers=cab("admin")).status_code == 404
+    assert cliente.post("/sistema/containers/backend1/apagar", json={"codigo": "1"}, headers=cab("admin")).status_code == 422
+
+
+def test_codigo_2fa_errado_nao_mexe_no_container(cliente, monkeypatch):
+    monkeypatch.setattr(main, "auditar", lambda *a, **k: None)
+    monkeypatch.setattr(main, "_validar_codigo", lambda uid, codigo: False)
+    monkeypatch.setattr(main, "_controlador", lambda *a, **k: pytest.fail("não devia chamar o controlador"))
+    r = cliente.post("/sistema/containers/backend1/reiniciar", json={"codigo": "000000"}, headers=cab("admin"))
+    assert r.status_code == 400
+
+
+def test_em_producao_so_se_reinicia(cliente, monkeypatch):
+    monkeypatch.setattr(main, "PRODUCAO", True)
+    monkeypatch.setattr(main, "_validar_codigo", lambda uid, codigo: pytest.fail("não devia chegar ao código"))
+    r = cliente.post("/sistema/containers/db1/desligar", json={"codigo": "123456"}, headers=cab("admin"))
+    assert r.status_code == 403

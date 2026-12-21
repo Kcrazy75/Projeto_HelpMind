@@ -6,7 +6,7 @@ import secrets
 import time
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 JWT_SECRET = os.environ["JWT_SECRET"]
@@ -14,7 +14,10 @@ if len(JWT_SECRET) < 32:
     raise RuntimeError("JWT_SECRET tem de ter pelo menos 32 caracteres")
 
 JWT_ALG = "HS256"
-DURACAO_TOKEN = 8 * 3600  # 8 horas
+DURACAO_TOKEN = 15 * 60   # token de acesso: 15 minutos (renova-se com o cookie de sessão)
+COOKIE_ACESSO = "sn_acesso"
+# Enquanto um agente ou administrador não ativar a verificação em dois passos, só pode usar estes caminhos
+SEM_2FA_PERMITIDO = ("/auth/", "/conta", "/vivo", "/health")
 
 _N, _R, _P = 2**14, 8, 1
 
@@ -42,31 +45,52 @@ def verificar_password(password, guardado):
 HASH_FICTICIO = hash_password(secrets.token_hex(8))
 
 
-def criar_token(utilizador):
+def criar_token(utilizador, sid=None, falta_2fa=False, duracao=DURACAO_TOKEN, tipo="acesso"):
     agora = int(time.time())
     payload = {
         "sub": str(utilizador["id"]),
         "nome": utilizador["nome"],
         "papel": utilizador["papel"],
+        "tipo": tipo,
         "iat": agora,
-        "exp": agora + DURACAO_TOKEN,
+        "exp": agora + duracao,
     }
+    if sid:
+        payload["sid"] = sid
+    if falta_2fa:
+        payload["f2fa"] = True
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALG)
+
+
+def ler_token(token, tipo="acesso"):
+    try:
+        p = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALG])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(401, "Sessão expirada. Faça login de novo.")
+    except jwt.InvalidTokenError:
+        raise HTTPException(401, "Sessão inválida. Faça login de novo.")
+    if p.get("tipo", "acesso") != tipo:
+        raise HTTPException(401, "Sessão inválida. Faça login de novo.")
+    return p
 
 
 _bearer = HTTPBearer(auto_error=False)
 
 
-def utilizador_atual(cred: HTTPAuthorizationCredentials = Depends(_bearer)):
-    if cred is None:
+def utilizador_atual(request: Request, cred: HTTPAuthorizationCredentials = Depends(_bearer)):
+    """O utilizador do pedido: pelo cookie de acesso (o browser) ou pelo cabeçalho Authorization."""
+    token = request.cookies.get(COOKIE_ACESSO) or (cred.credentials if cred else None)
+    if not token:
         raise HTTPException(401, "Sessão em falta. Faça login.")
-    try:
-        p = jwt.decode(cred.credentials, JWT_SECRET, algorithms=[JWT_ALG])
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(401, "Sessão expirada. Faça login de novo.")
-    except jwt.InvalidTokenError:
-        raise HTTPException(401, "Sessão inválida. Faça login de novo.")
-    return {"id": int(p["sub"]), "nome": p["nome"], "papel": p["papel"]}
+    p = ler_token(token)
+    sid = p.get("sid")
+    if sid:
+        import sessoes     # aqui para evitar uma importação circular
+        if not sessoes.ativa(sid):
+            raise HTTPException(401, "A sessão foi terminada. Faça login de novo.")
+    if p.get("f2fa") and not request.url.path.startswith(SEM_2FA_PERMITIDO):
+        raise HTTPException(403, "Ative a verificação em dois passos para continuar.")
+    return {"id": int(p["sub"]), "nome": p["nome"], "papel": p["papel"], "sid": sid, "falta_2fa": bool(p.get("f2fa"))}
 
 
 def exigir_papel(*papeis):

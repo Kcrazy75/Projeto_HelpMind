@@ -21,7 +21,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from contextlib import asynccontextmanager
 
 SERVICOS = ["nginx1", "nginx2", "frontend1", "frontend2", "backend1", "backend2", "ai1", "ai2", "redis", "db1", "db2"]
-ACOES = {"ligar": "start", "desligar": "stop", "pausar": "pause", "retomar": "unpause"}
+ACOES = {"ligar": "start", "desligar": "stop", "pausar": "pause", "retomar": "unpause", "reiniciar": "restart"}
 ATRASO = float(os.getenv("ATRASO_ACAO", "0.5"))   # dá tempo ao backend para responder antes da ação
 # Autocura: um container ligado mas «unhealthy» (a verificação de saúde falhou 3 vezes seguidas)
 # é reiniciado. Os que foram desligados ou pausados à mão nunca são mexidos.
@@ -131,7 +131,7 @@ def listar():
 
 
 @app.post("/containers/{servico}/{acao}", dependencies=[Depends(autorizar)])
-def agir(servico: str, acao: Literal["ligar", "desligar", "pausar", "retomar"]):
+def agir(servico: str, acao: Literal["ligar", "desligar", "pausar", "retomar", "reiniciar"]):
     if servico not in SERVICOS:
         raise HTTPException(404, "Serviço desconhecido.")
     c = containers().get(servico)

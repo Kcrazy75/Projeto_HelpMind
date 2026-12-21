@@ -86,6 +86,14 @@ def invalidar(*prefixos):
     _usar(apagar)
 
 
+def guardar(chave, valor, ttl):
+    _usar(lambda c: c.set(chave, valor, ex=ttl))
+
+
+def obter(chave):
+    return _usar(lambda c: c.get(chave))
+
+
 # ---------------------------------------------------------------- eventos (tempo real)
 def publicar(evento):
     _usar(lambda c: c.publish(CANAL, json.dumps(evento)))

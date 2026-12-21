@@ -21,6 +21,7 @@ import os
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import date, time as Hora, timedelta
 from typing import List, Literal, Optional
@@ -32,10 +33,12 @@ from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
 import db
+import doisfatores
 import ia
+import sessoes
 import sinais
 from db import executar
-from seguranca import (HASH_FICTICIO, JWT_SECRET, criar_token, exigir_papel, hash_password,
+from seguranca import (HASH_FICTICIO, JWT_SECRET, criar_token, exigir_papel, hash_password, ler_token,
                        utilizador_atual, verificar_password)
 
 NODE_ID = os.getenv("NODE_ID", "?")
@@ -60,6 +63,9 @@ app = FastAPI(title="Sinapse API")
 
 
 _SEM_METRICAS = {"/eventos", "/vivo"}
+AMBIENTE = os.getenv("AMBIENTE", "desenvolvimento")
+PRODUCAO = AMBIENTE == "producao"
+_ESCRITAS = {"POST", "PUT", "PATCH", "DELETE"}
 POR_PAGINA = 25
 
 
@@ -81,6 +87,14 @@ async def identificar_no(request: Request, call_next):
     """Cada resposta diz que instância a produziu, e entra nas métricas dessa instância
     (pedidos, erros e tempo de resposta por minuto; ver sinais.py)."""
     inicio = time.perf_counter()
+    # Proteção contra pedidos forjados por outros sites (CSRF): além dos cookies SameSite=Strict,
+    # um pedido de escrita vindo de um browser tem de ter origem neste mesmo site.
+    origem = request.headers.get("origin")
+    if request.method in _ESCRITAS and origem:
+        anfitriao = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(":")[0]
+        if urllib.parse.urlsplit(origem).hostname != anfitriao:
+            return Response('{"detail": "Pedido recusado: origem desconhecida."}', status_code=403,
+                            media_type="application/json")
     try:
         resposta = await call_next(request)
     except Exception:
@@ -89,6 +103,8 @@ async def identificar_no(request: Request, call_next):
     if request.url.path not in _SEM_METRICAS:
         sinais.registar("api", NODE_ID, (time.perf_counter() - inicio) * 1000, erro=resposta.status_code >= 500)
     resposta.headers["X-Backend-Node"] = NODE_ID
+    if PRODUCAO:      # só no servidor real: em localhost afetaria todos os projetos locais
+        resposta.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return resposta
 
 
@@ -107,6 +123,20 @@ class Registo(BaseModel):
 class Login(BaseModel):
     email: str = Field(max_length=190)
     password: str = Field(max_length=128)
+
+
+class Login2FA(BaseModel):
+    desafio: str = Field(max_length=2000)
+    codigo: str = Field(max_length=10)
+
+
+class Codigo2FA(BaseModel):
+    codigo: str = Field(max_length=10)
+
+
+class Desativar2FA(BaseModel):
+    password: str = Field(max_length=128)
+    codigo: str = Field(max_length=10)
 
 
 class NovoTicket(BaseModel):
@@ -472,8 +502,36 @@ def health():
 
 
 # ================================================================ autenticação
+def _info_utilizador(uid):
+    """Dados públicos do utilizador para o frontend (o que ia no corpo do login)."""
+    linhas = db.ler_primaria("SELECT id, nome, email, papel, ativo, totp_ativo FROM utilizadores WHERE id = :u", u=uid)
+    u = linhas[0] if linhas else None
+    if u is None:
+        return None
+    info = {k: u[k] for k in ("id", "nome", "email", "papel")}
+    info["departamento_id"] = _dep_agente(uid) if u["papel"] == "agente" else None
+    info["dois_passos"] = bool(u["totp_ativo"])
+    # Agentes e administradores têm de ativar a verificação em dois passos
+    info["falta_2fa"] = u["papel"] in EQUIPA and not u["totp_ativo"]
+    info["ativo"] = bool(u["ativo"])
+    return info
+
+
+def _abrir_sessao(request, resposta: Response, info, conn=None):
+    """Cria a sessão na base de dados e põe os dois cookies (HttpOnly) na resposta."""
+    def criar(c):
+        return sessoes.criar(c, info["id"], _ip(request), request.headers.get("user-agent"))
+    if conn is not None:
+        sid, token = criar(conn)
+    else:
+        with db.transacao() as c:
+            sid, token = criar(c)
+    sessoes.por_cookies(resposta, acesso=criar_token(info, sid, falta_2fa=info["falta_2fa"]), sessao=token)
+    return sid
+
+
 @app.post("/auth/registo", status_code=201)
-def registo(dados: Registo, request: Request):
+def registo(dados: Registo, request: Request, resposta: Response):
     email = _email_valido(dados.email)
     nome = dados.nome.strip()
     with db.transacao() as conn:
@@ -485,8 +543,10 @@ def registo(dados: Registo, request: Request):
             raise HTTPException(409, "Já existe uma conta com este email.")
         uid = r.lastrowid
         auditar(request, uid, "registo", email, conn)
-    u = {"id": uid, "nome": nome, "email": email, "papel": "estudante", "departamento_id": None}
-    return {"token": criar_token(u), "utilizador": u}
+        info = {"id": uid, "nome": nome, "email": email, "papel": "estudante", "departamento_id": None,
+                "dois_passos": False, "falta_2fa": False, "ativo": True}
+        _abrir_sessao(request, resposta, info, conn)
+    return {"utilizador": info}
 
 
 # Limite de tentativas: 5 passwords erradas seguidas na mesma conta, ou 30 vindas do mesmo IP
@@ -502,7 +562,8 @@ def _login_bloqueado(email, ip):
                 SELECT COUNT(*) FROM auditoria
                 WHERE acao = 'login_falhado' AND detalhe = :e
                   AND criado_em > NOW() - INTERVAL {JANELA_MIN} MINUTE
-                  AND id > COALESCE((SELECT MAX(id) FROM auditoria WHERE acao = 'login' AND detalhe = :e), 0)""",
+                  AND id > COALESCE((SELECT MAX(id) FROM auditoria WHERE acao = 'login' AND detalhe = :e), 0)""".replace(
+                    "acao = 'login_falhado'", "acao IN ('login_falhado', '2fa_falhado')"),
                 e=email).scalar()
             por_ip = executar(conn, f"""
                 SELECT COUNT(*) FROM auditoria
@@ -513,14 +574,17 @@ def _login_bloqueado(email, ip):
         return False        # sem a primária não se bloqueia ninguém: o login continua a funcionar
 
 
+DESAFIO_MIN = 5
+
+
 @app.post("/auth/login")
-def login(dados: Login, request: Request):
+def login(dados: Login, request: Request, resposta: Response):
     email = dados.email.strip().lower()
     if _login_bloqueado(email, _ip(request)):
         auditar(request, None, "login_bloqueado", email)
         raise HTTPException(429, f"Demasiadas tentativas falhadas. Por segurança, espere até {JANELA_MIN} minutos "
                                  "e tente de novo. Se não se lembrar da password, peça ajuda ao administrador.")
-    u = db.ler_um("SELECT id, nome, email, papel, password_hash, ativo "
+    u = db.ler_um("SELECT id, nome, email, papel, password_hash, ativo, totp_ativo "
                   "FROM utilizadores WHERE email = :e", e=email)
     if u is None:
         verificar_password(dados.password, HASH_FICTICIO)
@@ -529,10 +593,152 @@ def login(dados: Login, request: Request):
     if not verificar_password(dados.password, u["password_hash"]) or not u["ativo"]:
         auditar(request, u["id"], "login_falhado", email)
         raise HTTPException(401, "Email ou password incorretos.")
+    if u["totp_ativo"]:
+        # Password certa; falta o código da app. O desafio só serve para o passo seguinte (5 min).
+        desafio = criar_token({"id": u["id"], "nome": email, "papel": u["papel"]}, duracao=DESAFIO_MIN * 60,
+                              tipo="desafio")
+        return {"passo": "2fa", "desafio": desafio}
     auditar(request, u["id"], "login", email)
-    info = {k: u[k] for k in ("id", "nome", "email", "papel")}
-    info["departamento_id"] = _dep_agente(u["id"]) if u["papel"] == "agente" else None
-    return {"token": criar_token(info), "utilizador": info}
+    info = _info_utilizador(u["id"])
+    _abrir_sessao(request, resposta, info)
+    return {"utilizador": info}
+
+
+def _validar_codigo(uid, codigo):
+    """Confere o código da app de autenticação e grava o passo usado (cada código só serve uma vez)."""
+    with db.transacao() as conn:
+        r = executar(conn, "SELECT totp_segredo, totp_ultimo_passo FROM utilizadores WHERE id = :u FOR UPDATE",
+                     u=uid).first()
+        if r is None or not r[0]:
+            return False
+        passo = doisfatores.verificar(doisfatores.decifrar(r[0]), codigo, r[1])
+        if passo is None:
+            return False
+        executar(conn, "UPDATE utilizadores SET totp_ultimo_passo = :p WHERE id = :u", p=passo, u=uid)
+    return True
+
+
+@app.post("/auth/login/2fa")
+def login_2fa(dados: Login2FA, request: Request, resposta: Response):
+    p = ler_token(dados.desafio, tipo="desafio")
+    uid, email = int(p["sub"]), p["nome"]
+    if _login_bloqueado(email, _ip(request)):
+        auditar(request, uid, "login_bloqueado", email)
+        raise HTTPException(429, f"Demasiadas tentativas falhadas. Espere até {JANELA_MIN} minutos e tente de novo.")
+    if not _validar_codigo(uid, dados.codigo):
+        auditar(request, uid, "2fa_falhado", email)
+        raise HTTPException(401, "Código incorreto ou já usado. Use o código que a app mostra agora.")
+    info = _info_utilizador(uid)
+    if info is None or not info["ativo"]:
+        raise HTTPException(401, "Email ou password incorretos.")
+    auditar(request, uid, "login", email)
+    _abrir_sessao(request, resposta, info)
+    return {"utilizador": info}
+
+
+@app.post("/auth/renovar")
+def renovar(request: Request, resposta: Response):
+    """Troca o cookie de sessão por um token de acesso novo (o frontend chama-o quando recebe 401)."""
+    token = request.cookies.get(sessoes.COOKIE_SESSAO)
+    r = sessoes.renovar(token) if token else None
+    info = _info_utilizador(r[2]) if r else None
+    if not r or info is None or not info["ativo"]:
+        sessoes.apagar_cookies(resposta)
+        raise HTTPException(401, "A sessão terminou. Faça login de novo.")
+    sid, novo, _ = r
+    sessoes.por_cookies(resposta, acesso=criar_token(info, sid, falta_2fa=info["falta_2fa"]), sessao=novo)
+    return {"utilizador": info}
+
+
+@app.post("/auth/sair", status_code=204)
+def sair(request: Request):
+    resposta = Response(status_code=204)
+    token = request.cookies.get(sessoes.COOKIE_ACESSO)
+    try:
+        sid = ler_token(token).get("sid") if token else None
+    except HTTPException:
+        sid = None
+    if sid:
+        with db.transacao() as conn:
+            sessoes.terminar(conn, "id = :s", s=sid)
+    sessoes.apagar_cookies(resposta)
+    return resposta
+
+
+@app.get("/auth/eu")
+def eu(u=Depends(utilizador_atual)):
+    info = _info_utilizador(u["id"])
+    if info is None:
+        raise HTTPException(401, "Sessão inválida. Faça login de novo.")
+    return info
+
+
+# ---------------- sessões da conta
+@app.get("/conta/sessoes")
+def listar_sessoes(u=Depends(utilizador_atual)):
+    linhas = db.ler_primaria(
+        f"SELECT id, criada_em, ultimo_uso, ip, agente FROM sessoes WHERE utilizador_id = :u AND {sessoes._VALIDA} "
+        "ORDER BY ultimo_uso DESC LIMIT 50", u=u["id"])
+    return [{**x, "atual": x["id"] == u["sid"]} for x in linhas]
+
+
+@app.delete("/conta/sessoes/{sid}", status_code=204)
+def terminar_sessao(sid: str, request: Request, u=Depends(utilizador_atual)):
+    with db.transacao() as conn:
+        if not sessoes.terminar(conn, "id = :s AND utilizador_id = :u", s=sid[:32], u=u["id"]):
+            raise HTTPException(404, "Sessão não encontrada.")
+        auditar(request, u["id"], "sessao_terminada", "", conn)
+    return Response(status_code=204)
+
+
+@app.post("/conta/sessoes/terminar-outras")
+def terminar_outras(request: Request, u=Depends(utilizador_atual)):
+    with db.transacao() as conn:
+        n = sessoes.terminar(conn, "utilizador_id = :u AND id <> :s", u=u["id"], s=u["sid"] or "")
+        auditar(request, u["id"], "sessoes_terminadas", f"{n} sessões", conn)
+    return {"terminadas": n}
+
+
+# ---------------- verificação em dois passos
+@app.post("/conta/2fa/iniciar")
+def iniciar_2fa(request: Request, u=Depends(utilizador_atual)):
+    """Gera um segredo novo (ainda não ativo) e devolve o QR code para ler com a app."""
+    info = _info_utilizador(u["id"])
+    if info["dois_passos"]:
+        raise HTTPException(409, "A verificação em dois passos já está ativa.")
+    segredo = doisfatores.novo_segredo()
+    with db.transacao() as conn:
+        executar(conn, "UPDATE utilizadores SET totp_segredo = :s, totp_ativo = FALSE, totp_ultimo_passo = NULL "
+                       "WHERE id = :u", s=doisfatores.cifrar(segredo), u=u["id"])
+    uri = doisfatores.uri(segredo, info["email"])
+    return {"segredo": segredo, "uri": uri, "qr_svg": doisfatores.qr_svg(uri)}
+
+
+@app.post("/conta/2fa/ativar")
+def ativar_2fa(dados: Codigo2FA, request: Request, resposta: Response, u=Depends(utilizador_atual)):
+    if not _validar_codigo(u["id"], dados.codigo):
+        raise HTTPException(400, "Código incorreto. Confirme que a hora do telemóvel está certa e use o código atual.")
+    with db.transacao() as conn:
+        executar(conn, "UPDATE utilizadores SET totp_ativo = TRUE WHERE id = :u", u=u["id"])
+        auditar(request, u["id"], "2fa_ativada", "", conn)
+    info = _info_utilizador(u["id"])
+    if u["sid"]:      # o token de acesso deixa de ter a marca «falta ativar»
+        sessoes.por_cookies(resposta, acesso=criar_token(info, u["sid"]))
+    return {"utilizador": info}
+
+
+@app.post("/conta/2fa/desativar")
+def desativar_2fa(dados: Desativar2FA, request: Request, u=Depends(utilizador_atual)):
+    if u["papel"] in EQUIPA:
+        raise HTTPException(403, "Para agentes e administradores a verificação em dois passos é obrigatória.")
+    r = db.ler_um("SELECT password_hash FROM utilizadores WHERE id = :u", u=u["id"])
+    if not r or not verificar_password(dados.password, r["password_hash"]) or not _validar_codigo(u["id"], dados.codigo):
+        raise HTTPException(400, "Password ou código incorretos.")
+    with db.transacao() as conn:
+        executar(conn, "UPDATE utilizadores SET totp_ativo = FALSE, totp_segredo = NULL, totp_ultimo_passo = NULL "
+                       "WHERE id = :u", u=u["id"])
+        auditar(request, u["id"], "2fa_desativada", "", conn)
+    return {"utilizador": _info_utilizador(u["id"])}
 
 
 # ================================================================ a minha conta
@@ -565,7 +771,7 @@ def ver_conta(u=Depends(utilizador_atual)):
 
 
 @app.patch("/conta")
-def alterar_conta(dados: AlteraConta, request: Request, u=Depends(utilizador_atual)):
+def alterar_conta(dados: AlteraConta, request: Request, resposta: Response, u=Depends(utilizador_atual)):
     campos, mudou = {}, []
     if dados.nome is not None:
         nome = " ".join(dados.nome.split())
@@ -588,12 +794,11 @@ def alterar_conta(dados: AlteraConta, request: Request, u=Depends(utilizador_atu
                  id=u["id"], **campos)
         mudou = [k for k in campos]
         auditar(request, u["id"], "conta_alterada", ", ".join(mudou), conn)
-    with db.transacao() as conn:          # lê da primária: a réplica pode ainda não ter a alteração
-        c = dict(executar(conn, "SELECT id, nome, email, papel FROM utilizadores WHERE id = :id",
-                          id=u["id"]).mappings().first())
-    c["departamento_id"] = _dep_agente(u["id"]) if c["papel"] == "agente" else None
-    # O nome vai no token: devolve um token novo para as ações seguintes usarem o nome atual.
-    return {"utilizador": c, "token": criar_token(c)}
+    # O nome vai no token: renova o cookie de acesso para as ações seguintes usarem o nome atual.
+    info = _info_utilizador(u["id"])
+    if u["sid"]:
+        sessoes.por_cookies(resposta, acesso=criar_token(info, u["sid"], falta_2fa=info["falta_2fa"]))
+    return {"utilizador": info}
 
 
 @app.post("/conta/password", status_code=204)
@@ -607,6 +812,8 @@ def mudar_password(dados: MudaPassword, request: Request, u=Depends(utilizador_a
             raise HTTPException(422, "A nova password tem de ser diferente da atual.")
         executar(conn, "UPDATE utilizadores SET password_hash = :h WHERE id = :id",
                  h=hash_password(dados.nova), id=u["id"])
+        # Quem soubesse a password antiga perde o acesso: termina as sessões noutros dispositivos
+        sessoes.terminar(conn, "utilizador_id = :u AND id <> :s", u=u["id"], s=u["sid"] or "")
         auditar(request, u["id"], "password_alterada", "", conn)
     return Response(status_code=204)
 
@@ -1237,7 +1444,7 @@ def estatisticas(u=Depends(exigir_papel(*EQUIPA))):
 
 # ================================================================ administração de utilizadores
 SQL_UTILIZADORES = """
-SELECT u.id, u.nome, u.email, u.papel, u.ativo, u.criado_em,
+SELECT u.id, u.nome, u.email, u.papel, u.ativo, u.criado_em, u.totp_ativo,
        a.departamento_id, d.nome AS departamento_nome, a.max_tickets_ativos,
        a.hora_inicio, a.hora_fim, a.disponivel
 FROM utilizadores u
@@ -1248,6 +1455,7 @@ LEFT JOIN departamentos d ON d.id = a.departamento_id
 
 def _formatar_utilizador(x):
     x["ativo"] = bool(x["ativo"])
+    x["dois_passos"] = bool(x.pop("totp_ativo", False))
     if x["papel"] == "agente" and x["departamento_id"] is not None:
         x["hora_inicio"], x["hora_fim"] = _hora(x["hora_inicio"]), _hora(x["hora_fim"])
         x["disponivel"] = bool(x["disponivel"])
@@ -1274,6 +1482,22 @@ def listar_utilizadores(q: str = "", papel: Optional[str] = None,
     sql = SQL_UTILIZADORES + (" WHERE " + " AND ".join(where) if where else "")
     linhas = db.ler(sql + f" ORDER BY u.ativo DESC, u.nome LIMIT {limite + 1} OFFSET {desde}", **p)
     return _pagina([_formatar_utilizador(x) for x in linhas], limite)
+
+
+@app.post("/admin/utilizadores/{uid}/2fa/desativar")
+def admin_desativar_2fa(uid: int, request: Request, u=Depends(exigir_papel("admin"))):
+    """Quem perdeu o telemóvel com a app: o administrador desativa a verificação em dois passos.
+    As sessões dessa pessoa terminam; no login seguinte volta a configurá-la (obrigatória na equipa)."""
+    if uid == u["id"]:
+        raise HTTPException(409, "Não pode desativar a sua própria verificação em dois passos.")
+    with db.transacao() as conn:
+        r = executar(conn, "UPDATE utilizadores SET totp_ativo = FALSE, totp_segredo = NULL, totp_ultimo_passo = NULL "
+                           "WHERE id = :u", u=uid)
+        if not r.rowcount:
+            raise HTTPException(404, "Utilizador não encontrado.")
+        sessoes.terminar(conn, "utilizador_id = :u", u=uid)
+        auditar(request, u["id"], "2fa_reposta", f"utilizador {uid}", conn)
+    return {"ok": True}
 
 
 @app.post("/admin/utilizadores", status_code=201)
@@ -1324,6 +1548,8 @@ def alterar_utilizador(uid: int, dados: AlteraUtilizador, request: Request,
 
         if atual["papel"] == "agente" and (papel != "agente" or dados.ativo is False):
             _devolver_a_fila(conn, uid, f"{atual['nome']} deixou de estar na equipa de apoio.")
+        if dados.ativo is False:
+            sessoes.terminar(conn, "utilizador_id = :u", u=uid)      # conta desativada: sai de todo o lado
         auditar(request, u["id"], "utilizador_alterado", f"utilizador {uid}", conn)
     return {"ok": True}
 
@@ -1814,6 +2040,8 @@ def estado_sistema(u=Depends(exigir_papel("admin"))):
     containers = _controlador("/containers")
     return {
         "metricas": {"api": sinais.metricas("api", ["1", "2"]), "ia": sinais.metricas("ia", ["1", "2"])},
+        "ambiente": AMBIENTE,
+        "acoes": sorted(ACOES_PRODUCAO) if PRODUCAO else ["desligar", "ligar", "pausar", "reiniciar", "retomar"],
         "redis": sinais.estado(),
         "no_backend": NODE_ID,
         "db_primary": db.estado(db.primaria),
@@ -1824,11 +2052,20 @@ def estado_sistema(u=Depends(exigir_papel("admin"))):
     }
 
 
+ACOES_PRODUCAO = {"reiniciar"}
+
+
 @app.post("/sistema/containers/{servico}/{acao}")
-def acao_container(servico: str, acao: Literal["ligar", "desligar", "pausar", "retomar"], request: Request,
-                   u=Depends(exigir_papel("admin"))):
+def acao_container(servico: str, acao: Literal["reiniciar", "ligar", "desligar", "pausar", "retomar"],
+                   dados: Codigo2FA, request: Request, u=Depends(exigir_papel("admin"))):
+    """Cada ação pede o código da verificação em dois passos. Em produção só se pode reiniciar."""
     if servico not in SERVICOS_SISTEMA:
         raise HTTPException(404, "Serviço desconhecido.")
+    if PRODUCAO and acao not in ACOES_PRODUCAO:
+        raise HTTPException(403, "Em produção, a interface só permite reiniciar serviços.")
+    if not _validar_codigo(u["id"], dados.codigo):
+        auditar(request, u["id"], "2fa_falhado", f"container_{acao} {servico}")
+        raise HTTPException(400, "Código da verificação em dois passos incorreto.")
     # Regista antes de agir: depois de desligar a db1 a auditoria já não pode ser gravada.
     auditar(request, u["id"], f"container_{acao}", servico)
     r = _controlador(f"/containers/{servico}/{acao}", "POST")
