@@ -20,7 +20,7 @@ import docker
 from fastapi import Depends, FastAPI, Header, HTTPException
 from contextlib import asynccontextmanager
 
-SERVICOS = ["nginx1", "nginx2", "frontend1", "frontend2", "backend1", "backend2", "ai1", "ai2", "db1", "db2"]
+SERVICOS = ["nginx1", "nginx2", "frontend1", "frontend2", "backend1", "backend2", "ai1", "ai2", "redis", "db1", "db2"]
 ACOES = {"ligar": "start", "desligar": "stop", "pausar": "pause", "retomar": "unpause"}
 ATRASO = float(os.getenv("ATRASO_ACAO", "0.5"))   # dá tempo ao backend para responder antes da ação
 # Autocura: um container ligado mas «unhealthy» (a verificação de saúde falhou 3 vezes seguidas)

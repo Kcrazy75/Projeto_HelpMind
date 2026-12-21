@@ -16,6 +16,8 @@ import time
 import urllib.error
 import urllib.request
 
+import sinais
+
 INSTANCIAS = [u.strip().rstrip("/") for u in os.getenv("AI_URLS", "").split(",") if u.strip()]
 AI_TIMEOUT = float(os.getenv("AI_TIMEOUT", "3"))
 PAUSA = 30
@@ -44,9 +46,14 @@ def _chamar(caminho, dados):
         inicio = next(_rotacao) % len(INSTANCIAS)
     ordem = INSTANCIAS[inicio:] + INSTANCIAS[:inicio]
     for url in [u for u in ordem if not _em_pausa(u)]:
+        numero = str(INSTANCIAS.index(url) + 1)
+        t0 = time.perf_counter()
         try:
-            return _pedido(url, caminho, dados)
+            resposta = _pedido(url, caminho, dados)
+            sinais.registar("ia", numero, (time.perf_counter() - t0) * 1000)
+            return resposta
         except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+            sinais.registar("ia", numero, (time.perf_counter() - t0) * 1000, erro=True)
             _falhou_em[url] = time.time()
     return None
 

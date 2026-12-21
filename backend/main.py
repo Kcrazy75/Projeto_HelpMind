@@ -33,6 +33,7 @@ from starlette.concurrency import run_in_threadpool
 
 import db
 import ia
+import sinais
 from db import executar
 from seguranca import (HASH_FICTICIO, JWT_SECRET, criar_token, exigir_papel, hash_password,
                        utilizador_atual, verificar_password)
@@ -58,10 +59,21 @@ PAPEIS = ("estudante", "docente", "agente", "admin")
 app = FastAPI(title="Sinapse API")
 
 
+_SEM_METRICAS = {"/eventos", "/vivo"}
+
+
 @app.middleware("http")
 async def identificar_no(request: Request, call_next):
-    """Cada resposta diz que instância do backend a produziu (útil na demo)."""
-    resposta = await call_next(request)
+    """Cada resposta diz que instância a produziu, e entra nas métricas dessa instância
+    (pedidos, erros e tempo de resposta por minuto; ver sinais.py)."""
+    inicio = time.perf_counter()
+    try:
+        resposta = await call_next(request)
+    except Exception:
+        sinais.registar("api", NODE_ID, (time.perf_counter() - inicio) * 1000, erro=True)
+        raise
+    if request.url.path not in _SEM_METRICAS:
+        sinais.registar("api", NODE_ID, (time.perf_counter() - inicio) * 1000, erro=resposta.status_code >= 500)
     resposta.headers["X-Backend-Node"] = NODE_ID
     return resposta
 
@@ -302,10 +314,12 @@ def _notificar(conn, utilizador_id, tid, tipo, texto):
     """Aviso para o sino e para o tempo real (GET /eventos)."""
     if utilizador_id:
         # Não cria o aviso se o utilizador o desligou na página da conta.
-        executar(conn, "INSERT INTO notificacoes (utilizador_id, ticket_id, tipo, texto) "
-                       "SELECT :u, :t, :tipo, :x FROM utilizadores "
-                       "WHERE id = :u AND FIND_IN_SET(:tipo, avisos_desligados) = 0",
-                 u=utilizador_id, t=tid, tipo=tipo, x=texto[:255])
+        r = executar(conn, "INSERT INTO notificacoes (utilizador_id, ticket_id, tipo, texto) "
+                           "SELECT :u, :t, :tipo, :x FROM utilizadores "
+                           "WHERE id = :u AND FIND_IN_SET(:tipo, avisos_desligados) = 0",
+                     u=utilizador_id, t=tid, tipo=tipo, x=texto[:255])
+        if r.rowcount:
+            db.avisar(conn, utilizador_id)         # tempo real: avisa o browser depois do commit
 
 
 def _nome(conn, sql, id_):
@@ -439,6 +453,7 @@ def health():
         "db_primary": db.estado(db.primaria),
         "db_replica": db.estado(db.replica),
         "ia": ia.estado(),
+        "redis": sinais.estado(),
     }
 
 
@@ -653,8 +668,8 @@ def departamentos(todas: bool = False, u=Depends(utilizador_atual)):
                    (SELECT COUNT(*) FROM agentes a JOIN utilizadores x ON x.id = a.utilizador_id
                      WHERE a.departamento_id = d.id AND x.ativo = TRUE AND x.papel = 'agente') AS agentes
             FROM departamentos d ORDER BY d.ativo DESC, d.nome""")
-    return db.ler("SELECT id, codigo, nome, descricao, ativo FROM departamentos "
-                  "WHERE ativo = TRUE ORDER BY nome")
+    return sinais.em_cache("departamentos", 300, lambda: db.ler(
+        "SELECT id, codigo, nome, descricao, ativo FROM departamentos WHERE ativo = TRUE ORDER BY nome"))
 
 
 @app.post("/admin/categorias", status_code=201)
@@ -1295,7 +1310,9 @@ def listar_artigos(q: str = "", departamento_id: Optional[int] = None,
            "FROM artigos a JOIN departamentos d ON d.id = a.departamento_id")
     if where:
         sql += " WHERE " + " AND ".join(where)
-    return db.ler(sql + " ORDER BY d.nome, a.titulo", **p)
+        return db.ler(sql + " ORDER BY d.nome, a.titulo", **p)
+    # A lista completa (com a contagem de usos, que é cara) fica 2 minutos em cache
+    return sinais.em_cache("artigos:todos", 120, lambda: db.ler(sql + " ORDER BY d.nome, a.titulo"))
 
 
 @app.post("/artigos", status_code=201)
@@ -1409,16 +1426,33 @@ def marcar_lidas(dados: MarcarLidas, u=Depends(utilizador_atual)):
 async def eventos(request: Request, u=Depends(utilizador_atual)):
     """Server-Sent Events: avisa o browser de notificações novas e de pedidos alterados.
 
-    Cada backend consulta a base de dados de 3 em 3 s, por isso funciona com qualquer
-    das instâncias (não há estado partilhado em memória). A ligação fecha ao fim de
-    5 minutos e o browser volta a ligar, continuando a partir do último evento recebido."""
+    Com o Redis, o backend fica à espera dos eventos publicados depois de cada commit
+    (ver db.transacao) e só consulta a base de dados quando há um aviso para este utilizador.
+    Sem o Redis (plano B), consulta a base de dados de 3 em 3 s, como antes.
+    A ligação fecha ao fim de 5 minutos e o browser volta a ligar, continuando a partir
+    do último evento recebido (Last-Event-ID)."""
     ultimo = request.headers.get("Last-Event-ID", "")
 
-    async def ler(sql, **p):
+    async def ler(sql, primaria=False, **p):
         try:
-            return await run_in_threadpool(db.ler, sql, **p)
+            return await run_in_threadpool(db.ler_primaria if primaria else db.ler, sql, **p)
         except Exception:
             return None
+
+    async def notificacoes_novas():
+        nonlocal ultimo
+        novas = await ler("SELECT id, ticket_id, tipo, texto, criado_em FROM notificacoes "
+                          "WHERE utilizador_id = :u AND id > :i ORDER BY id LIMIT 20",
+                          primaria=True, u=u["id"], i=int(ultimo)) or []
+        saida = []
+        for n in novas:
+            ultimo = str(n["id"])
+            saida.append(f"id: {n['id']}\nevent: notificacao\ndata: {json.dumps(n, default=str)}\n\n")
+        return saida
+
+    async def marca_tickets():
+        marca = await ler("SELECT MAX(atualizado_em) AS m, COUNT(*) AS n FROM tickets")
+        return f"{marca[0]['m']}|{marca[0]['n']}" if marca else None
 
     async def fluxo():
         nonlocal ultimo
@@ -1427,24 +1461,47 @@ async def eventos(request: Request, u=Depends(utilizador_atual)):
                               u=u["id"])
             ultimo = str(linha[0]["m"]) if linha else "0"
         yield "retry: 3000\n\n"
-        visto, inicio, ciclo = None, time.monotonic(), 0
-        while time.monotonic() - inicio < 300 and not await request.is_disconnected():
-            novas = await ler("SELECT id, ticket_id, tipo, texto, criado_em FROM notificacoes "
-                              "WHERE utilizador_id = :u AND id > :i ORDER BY id LIMIT 20",
-                              u=u["id"], i=int(ultimo)) or []
-            for n in novas:
-                ultimo = str(n["id"])
-                yield f"id: {n['id']}\nevent: notificacao\ndata: {json.dumps(n, default=str)}\n\n"
-            marca = await ler("SELECT MAX(atualizado_em) AS m, COUNT(*) AS n FROM tickets")
-            if marca:
-                chave = f"{marca[0]['m']}|{marca[0]['n']}"
-                if visto is not None and chave != visto:
-                    yield f"event: tickets\ndata: {json.dumps({'em': str(marca[0]['m'])})}\n\n"
-                visto = chave
-            ciclo += 1
-            if ciclo % 5 == 0:
-                yield ": ping\n\n"
-            await asyncio.sleep(3)
+        fila = sinais.difusor.entrar()
+        visto, inicio, ultima_verificacao = await marca_tickets(), time.monotonic(), time.monotonic()
+        try:
+            while time.monotonic() - inicio < 300 and not await request.is_disconnected():
+                if sinais.difusor.ligado:
+                    # Com Redis: espera por eventos; um "ping" a cada 15 s mantém a ligação viva
+                    try:
+                        evento = await asyncio.wait_for(fila.get(), timeout=15)
+                    except asyncio.TimeoutError:
+                        evento = None
+                        yield ": ping\n\n"
+                    if evento and evento.get("tipo") == "tickets":
+                        await asyncio.sleep(0.3)               # junta rajadas de alterações num só aviso
+                        while not fila.empty() and fila._queue[0].get("tipo") == "tickets":
+                            fila.get_nowait()
+                        yield f"event: tickets\ndata: {json.dumps({'em': time.time()})}\n\n"
+                    elif evento and evento.get("tipo") == "notificacao" and u["id"] in evento.get("utilizadores", []):
+                        for linha in await notificacoes_novas():
+                            yield linha
+                    # Rede de segurança: um evento perdido aparece no máximo 30 s depois
+                    if time.monotonic() - ultima_verificacao > 30:
+                        ultima_verificacao = time.monotonic()
+                        for linha in await notificacoes_novas():
+                            yield linha
+                        chave = await marca_tickets()
+                        if chave and visto and chave != visto:
+                            yield f"event: tickets\ndata: {json.dumps({'em': time.time()})}\n\n"
+                        visto = chave or visto
+                else:
+                    # Plano B (sem Redis): consulta a base de dados de 3 em 3 s
+                    for linha in await notificacoes_novas():
+                        yield linha
+                    chave = await marca_tickets()
+                    if chave and visto is not None and chave != visto:
+                        yield f"event: tickets\ndata: {json.dumps({'em': time.time()})}\n\n"
+                    visto = chave or visto
+                    if int(time.monotonic() - inicio) % 15 < 3:
+                        yield ": ping\n\n"
+                    await asyncio.sleep(3)
+        finally:
+            sinais.difusor.sair(fila)
 
     return StreamingResponse(fluxo(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -1533,9 +1590,9 @@ def exportar_revisoes(u=Depends(exigir_papel("admin"))):
 # ================================================================ respostas-modelo
 @app.get("/respostas-modelo")
 def listar_respostas(u=Depends(exigir_papel(*EQUIPA))):
-    return db.ler("SELECT r.id, r.titulo, r.conteudo, r.departamento_id, d.nome AS departamento_nome, "
+    return sinais.em_cache("respostas", 300, lambda: db.ler("SELECT r.id, r.titulo, r.conteudo, r.departamento_id, d.nome AS departamento_nome, "
                   "r.criado_por, r.atualizado_em FROM respostas_modelo r "
-                  "LEFT JOIN departamentos d ON d.id = r.departamento_id ORDER BY r.titulo")
+                  "LEFT JOIN departamentos d ON d.id = r.departamento_id ORDER BY r.titulo"))
 
 
 @app.post("/respostas-modelo", status_code=201)
@@ -1682,7 +1739,7 @@ def exportar_auditoria(request: Request, q: str = "", acao: str = "", u=Depends(
 
 
 # ================================================================ sistema (administração da infraestrutura)
-SERVICOS_SISTEMA = ("nginx1", "nginx2", "frontend1", "frontend2", "backend1", "backend2", "ai1", "ai2", "db1", "db2")
+SERVICOS_SISTEMA = ("nginx1", "nginx2", "frontend1", "frontend2", "backend1", "backend2", "ai1", "ai2", "redis", "db1", "db2")
 
 
 def _controlador(caminho, metodo="GET"):
@@ -1710,6 +1767,8 @@ def estado_sistema(u=Depends(exigir_papel("admin"))):
     """Estado de cada peça da arquitetura, para o diagrama ao vivo da administração."""
     containers = _controlador("/containers")
     return {
+        "metricas": {"api": sinais.metricas("api", ["1", "2"]), "ia": sinais.metricas("ia", ["1", "2"])},
+        "redis": sinais.estado(),
         "no_backend": NODE_ID,
         "db_primary": db.estado(db.primaria),
         "db_replica": db.estado(db.replica),

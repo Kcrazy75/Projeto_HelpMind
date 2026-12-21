@@ -10,12 +10,15 @@ Só as falhas de LIGAÇÃO contam como "base de dados em baixo". Um erro no SQL
 de um 503 que levaria o nginx a tirar os backends de serviço (e o site a dar 502).
 """
 import os
+import re
 import time
 from contextlib import contextmanager
 
 from fastapi import HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
+
+import sinais
 
 
 def _criar_engine(url):
@@ -85,12 +88,29 @@ def ler_um(sql, **params):
         return None
 
 
+def ler_primaria(sql, **params):
+    """Lê na primária (para dados acabados de gravar, que a réplica pode ainda não ter)."""
+    try:
+        with primaria.connect() as conn:
+            return [dict(r._mapping) for r in conn.execute(text(sql), params)]
+    except OperationalError as erro:
+        if not falha_de_ligacao(erro):
+            raise
+        return ler(sql, **params)
+
+
 @contextmanager
 def transacao():
-    """Abre uma transação na primária. Tudo é gravado ou nada é gravado."""
+    """Abre uma transação na primária. Tudo é gravado ou nada é gravado.
+    Depois do commit avisa o tempo real e limpa a cache do que mudou (ver executar)."""
+    marcas = {"tabelas": set(), "avisar": set()}
     try:
         with primaria.begin() as conn:
-            yield conn
+            conn.info["marcas"] = marcas
+            try:
+                yield conn
+            finally:
+                conn.info.pop("marcas", None)
     except OperationalError as erro:
         if not falha_de_ligacao(erro):
             raise
@@ -99,9 +119,39 @@ def transacao():
             "A base de dados principal está indisponível. "
             "Pode consultar dados, mas não gravar. Tente mais tarde.",
         )
+    _depois_do_commit(marcas)
+
+
+# Tabelas cujas escritas interessam ao tempo real ou à cache
+_ESCRITA = re.compile(r"^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(\w+)", re.IGNORECASE)
+_CACHE_POR_TABELA = {"departamentos": ("departamentos", "artigos"), "artigos": ("artigos",),
+                     "respostas_modelo": ("respostas",)}
+
+
+def avisar(conn, utilizador_id):
+    """Pede que, depois do commit, o browser deste utilizador seja avisado de um aviso novo."""
+    marcas = conn.info.get("marcas")
+    if marcas is not None and utilizador_id:
+        marcas["avisar"].add(int(utilizador_id))
+
+
+def _depois_do_commit(marcas):
+    tabelas = marcas["tabelas"]
+    prefixos = {p for t in tabelas for p in _CACHE_POR_TABELA.get(t, ())}
+    if prefixos:
+        sinais.invalidar(*prefixos)
+    if tabelas & {"tickets", "mensagens"}:
+        sinais.publicar({"tipo": "tickets"})
+    if marcas["avisar"]:
+        sinais.publicar({"tipo": "notificacao", "utilizadores": sorted(marcas["avisar"])})
 
 
 def executar(conn, sql, **params):
+    marcas = conn.info.get("marcas") if hasattr(conn, "info") else None
+    if marcas is not None:
+        m = _ESCRITA.match(sql)
+        if m:
+            marcas["tabelas"].add(m.group(1).lower())
     return conn.execute(text(sql), params)
 
 

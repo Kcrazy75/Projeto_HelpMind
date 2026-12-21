@@ -5,3 +5,4 @@ pymysql
 cryptography
 pyjwt
 pillow
+redis
