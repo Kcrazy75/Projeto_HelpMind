@@ -72,6 +72,18 @@ Todas usam a password `Sinapse2026!`. Os nomes e os pedidos são fictícios.
   - Ver as cópias: `ls backups/diarias backups/semanais`; ver o registo: `docker compose logs backup`.
   - Restaurar (substitui os dados atuais): `sh db/restaurar.sh backups/diarias/sinapse-AAAA-MM-DD_HHMM.sql.gz`.
 
+### Testes de carga
+
+Cenário em `carga/cenario.js` (k6): 50 utilizadores em simultâneo durante 5 minutos e depois um pico de 300 durante 2 minutos (85 % estudantes, 15 % agentes). Falha se mais de 1 % dos pedidos der erro, ou se 5 % das leituras demorarem mais de 0,8 s.
+
+```bash
+docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < carga/preparar.sql   # contas de teste
+docker compose --profile carga run --rm k6                                                                # ~10 minutos
+docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < carga/limpar.sql      # apaga tudo o que o teste criou
+```
+
+O resumo fica em `carga/resultados/resumo.json` (fora do Git) e a secção Sistema mostra a carga em cada instância durante o teste.
+
 ## Funcionalidades
 
 **Estudantes e docentes**
