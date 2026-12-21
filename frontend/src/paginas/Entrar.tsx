@@ -5,6 +5,9 @@ import type { Utilizador } from "../api/tipos";
 import { useSessao } from "../sessao";
 import { paginaInicial } from "../App";
 import { Botao, Erro } from "../componentes/ui";
+import { CampoCodigo } from "../componentes/DoisPassos";
+
+type RespostaLogin = { utilizador: Utilizador } | { passo: "2fa"; desafio: string };
 
 const DEMO = [
   ["ana.martins@alunos.sinapse.pt", "estudante"],
@@ -24,7 +27,32 @@ export function Entrar() {
   const [password, setPassword] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [desafio, setDesafio] = useState<string | null>(null);
+  const [codigo, setCodigo] = useState("");
   const registo = modo === "registo";
+
+  function concluir(u: Utilizador) {
+    entrar(u);
+    const depois = (local.state as { depois?: string } | null)?.depois;
+    navegar(depois && depois !== "/" && depois !== "/entrar" ? depois : paginaInicial(u.papel), { replace: true });
+  }
+
+  async function confirmarCodigo(ev: FormEvent) {
+    ev.preventDefault();
+    setErro(null);
+    setOcupado(true);
+    try {
+      const r = await api<{ utilizador: Utilizador }>("/auth/login/2fa", { metodo: "POST", corpo: { desafio, codigo } });
+      concluir(r.utilizador);
+    } catch (e) {
+      setErro((e as Error).message);
+      setCodigo("");
+      // O desafio dura 5 minutos: depois disso volta ao início
+      if ((e as { status?: number }).status === 401 && /expirad|inválid/i.test((e as Error).message)) setDesafio(null);
+    } finally {
+      setOcupado(false);
+    }
+  }
 
   async function submeter(ev: FormEvent) {
     ev.preventDefault();
@@ -37,10 +65,12 @@ export function Entrar() {
     setOcupado(true);
     try {
       const corpo = registo ? { nome: nome.trim(), email: email.trim(), password } : { email: email.trim(), password };
-      const r = await api<{ token: string; utilizador: Utilizador }>(registo ? "/auth/registo" : "/auth/login", { metodo: "POST", corpo });
-      entrar(r.token, r.utilizador);
-      const depois = (local.state as { depois?: string } | null)?.depois;
-      navegar(depois && depois !== "/" && depois !== "/entrar" ? depois : paginaInicial(r.utilizador.papel), { replace: true });
+      const r = await api<RespostaLogin>(registo ? "/auth/registo" : "/auth/login", { metodo: "POST", corpo });
+      if ("passo" in r) {
+        setDesafio(r.desafio);
+        setCodigo("");
+        setPassword("");
+      } else concluir(r.utilizador);
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -51,6 +81,7 @@ export function Entrar() {
   function mudar(m: "login" | "registo") {
     setModo(m);
     setErro(null);
+    setDesafio(null);
   }
 
   return (
@@ -70,10 +101,25 @@ export function Entrar() {
 
       <section className="entrada-form">
         <div className="sn-card entrada-cartao">
-          <div className="separadores" role="tablist" aria-label="Modo">
-            <button type="button" role="tab" aria-selected={!registo} onClick={() => mudar("login")}>Entrar</button>
-            <button type="button" role="tab" aria-selected={registo} onClick={() => mudar("registo")}>Criar conta</button>
-          </div>
+{!desafio && (
+            <div className="separadores" role="tablist" aria-label="Modo">
+              <button type="button" role="tab" aria-selected={!registo} onClick={() => mudar("login")}>Entrar</button>
+              <button type="button" role="tab" aria-selected={registo} onClick={() => mudar("registo")}>Criar conta</button>
+            </div>
+          )}
+          {desafio ? (
+            <form onSubmit={confirmarCodigo} noValidate className="pilha">
+              <h2 className="h2">Verificação em dois passos</h2>
+              <p className="suave">Abra a app de autenticação no telemóvel e escreva o código do Sinapse.</p>
+              <Erro erro={erro} />
+              <CampoCodigo id="codigo-login" valor={codigo} mudar={setCodigo} />
+              <Botao variante="primary" type="submit" ocupado={ocupado} textoOcupado="Aguarde…" className="largo" disabled={codigo.length !== 6}>
+                Confirmar
+              </Botao>
+              <p className="sn-help">Perdeu o telemóvel? Peça ao administrador para repor a verificação em dois passos.</p>
+              <button type="button" className="ligacao-botao" onClick={() => { setDesafio(null); setErro(null); }}>Voltar</button>
+            </form>
+          ) : (<>
           <h2 className="h2">{registo ? "Criar conta" : "Entrar no Sinapse"}</h2>
           <Erro erro={erro} />
           <form onSubmit={submeter} noValidate className="pilha">
@@ -106,6 +152,7 @@ export function Entrar() {
               ))}
             </ul>
           </details>
+          </>)}
         </div>
       </section>
     </div>

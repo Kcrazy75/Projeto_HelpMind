@@ -467,3 +467,33 @@ textarea.textarea-curta { min-height: 64px; }
 .diagnostico summary:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; border-radius: var(--radius-sm); }
 .diagnostico ol { margin: var(--space-2) 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .diagnostico .mono { display: inline-block; min-width: 140px; color: var(--ink-muted); }
+
+/* ---------- Fase 3: arranque, verificação em dois passos, sessões ---------- */
+.arranque { min-height: 100vh; display: grid; place-items: center; }
+.entrada-simples { background: var(--surface-1); }
+.entrada-simples .entrada-cartao { max-width: 520px; }
+.entrada-simples .entrada-cartao > img { height: 36px; width: auto; align-self: flex-start; }
+.campo-codigo { font-family: var(--font-mono); font-size: 22px; letter-spacing: 0.3em; text-align: center; max-width: 220px; }
+.ativar-2fa { display: flex; flex-direction: column; gap: var(--space-4); }
+.passos-2fa { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--space-1); }
+.qr-2fa { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
+.qr-imagem { width: 184px; height: 184px; padding: var(--space-2); background: #fff; border: 1px solid var(--line); border-radius: var(--radius-md); flex: none; }
+.qr-imagem svg { width: 100%; height: 100%; display: block; }
+.segredo-2fa { flex: 1 1 180px; font-size: 14px; }
+.segredo-2fa summary { cursor: pointer; color: var(--indigo-ink); font-weight: 500; }
+.segredo-2fa code { display: inline-block; font-family: var(--font-mono); background: var(--surface-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); word-break: break-all; }
+.estado-2fa { display: flex; align-items: center; gap: var(--space-2); color: var(--success-ink); margin: 0; }
+.lista-sessoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lista-sessoes li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; }
+.lista-sessoes li + li { border-top: 1px solid var(--line); }
+.lista-sessoes li > svg { color: var(--ink-muted); flex: none; }
+.lista-sessoes li > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.lista-sessoes small { flex-basis: 100%; color: var(--ink-muted); font-size: 13px; }
+.repor-2fa { border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.aviso-confirmar { background: var(--warning-soft); color: var(--warning-ink); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+.aviso-confirmar p { margin: 0 0 var(--space-3); }
+.caixa-acao { width: min(440px, calc(100vw - 32px)); border: 0; border-radius: var(--radius-lg); padding: var(--space-6); box-shadow: var(--shadow-lg); background: var(--surface-0); color: var(--ink); }
+.caixa-acao::backdrop { background: rgba(15, 14, 40, 0.55); }
+.caixa-acao .h2 { margin: 0; }
+.caixa-acao .alerta { margin: 0; }
+.sn-badge svg { vertical-align: -1px; margin-right: 3px; }

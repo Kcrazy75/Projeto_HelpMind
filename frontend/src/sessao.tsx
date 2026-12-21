@@ -1,59 +1,60 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { aoSessaoExpirar, CHAVES_SESSAO, definirToken, obterToken } from "./api/cliente";
+import { aoSessaoExpirar, aoSessaoRenovada, api, marcarSessao, renovarSessao } from "./api/cliente";
 import type { Utilizador } from "./api/tipos";
 
 interface Sessao {
-  utilizador: Utilizador | null;
-  entrar: (token: string, u: Utilizador) => void;
-  /** Depois de alterar a conta: novo token e dados, sem apagar o que já está carregado. */
-  atualizar: (token: string, u: Utilizador) => void;
+  /** undefined enquanto se confirma, ao abrir a página, se já há sessão (cookie). */
+  utilizador: Utilizador | null | undefined;
+  entrar: (u: Utilizador) => void;
+  /** Depois de alterar a conta ou ativar o 2FA: novos dados, sem apagar o que já está carregado. */
+  atualizar: (u: Utilizador) => void;
+  /** Termina a sessão no servidor e neste browser. */
   sair: () => void;
 }
 
 const Contexto = createContext<Sessao | null>(null);
 
-function lerUtilizador(): Utilizador | null {
-  if (!obterToken()) return null;
-  try {
-    return JSON.parse(localStorage.getItem(CHAVES_SESSAO.CHAVE_UTILIZADOR) || "null");
-  } catch {
-    return null;
-  }
-}
-
 export function SessaoProvider({ children }: { children: ReactNode }) {
-  const [utilizador, setUtilizador] = useState<Utilizador | null>(lerUtilizador);
+  const [utilizador, setUtilizador] = useState<Utilizador | null | undefined>(undefined);
   const cliente = useQueryClient();
 
-  const sair = useCallback(() => {
-    definirToken(null);
+  const limpar = useCallback(() => {
+    marcarSessao(false);
     setUtilizador(null);
     cliente.clear();
   }, [cliente]);
 
-  const entrar = useCallback((token: string, u: Utilizador) => {
-    definirToken(token);
-    try {
-      localStorage.setItem(CHAVES_SESSAO.CHAVE_UTILIZADOR, JSON.stringify(u));
-    } catch {
-      /* ignora */
-    }
+  const sair = useCallback(() => {
+    api("/auth/sair", { metodo: "POST" }).catch(() => { /* sem ligação: o cookie expira sozinho */ });
+    limpar();
+  }, [limpar]);
+
+  const entrar = useCallback((u: Utilizador) => {
+    marcarSessao(true);
     cliente.clear();
     setUtilizador(u);
   }, [cliente]);
 
-  const atualizar = useCallback((token: string, u: Utilizador) => {
-    definirToken(token);
-    try {
-      localStorage.setItem(CHAVES_SESSAO.CHAVE_UTILIZADOR, JSON.stringify(u));
-    } catch {
-      /* ignora */
-    }
-    setUtilizador(u);
-  }, []);
+  const atualizar = useCallback((u: Utilizador) => setUtilizador(u), []);
 
-  useEffect(() => aoSessaoExpirar(sair), [sair]);
+  useEffect(() => {
+    aoSessaoExpirar(limpar);
+    aoSessaoRenovada(atualizar);
+  }, [limpar, atualizar]);
+
+  // Ao abrir a página: há sessão? O cookie de acesso pode já ter expirado, por isso renova logo.
+  useEffect(() => {
+    let cancelado = false;
+    renovarSessao()
+      .then((u) => {
+        if (cancelado) return;
+        marcarSessao(!!u);
+        setUtilizador(u);
+      })
+      .catch(() => { if (!cancelado) setUtilizador(null); });
+    return () => { cancelado = true; };
+  }, []);
 
   const valor = useMemo(() => ({ utilizador, entrar, atualizar, sair }), [utilizador, entrar, atualizar, sair]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

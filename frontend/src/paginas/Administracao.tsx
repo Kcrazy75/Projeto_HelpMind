@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, ShieldCheck } from "lucide-react";
 import { api, query } from "../api/cliente";
 import type { Categoria, Papel, UtilizadorAdmin } from "../api/tipos";
 import { PAPEIS } from "../util";
@@ -50,7 +50,7 @@ function Utilizadores() {
         <>
         <div className="tabela-scroll">
           <table className="tabela">
-            <thead><tr><th>Nome</th><th>Papel</th><th>Categoria e horário</th><th>Estado</th><th><span className="sr-only">Ações</span></th></tr></thead>
+            <thead><tr><th>Nome</th><th>Papel</th><th>Categoria e horário</th><th>Dois passos</th><th>Estado</th><th><span className="sr-only">Ações</span></th></tr></thead>
             <tbody>
               {lista.itens.map((x) => (
                 <tr key={x.id} className={x.ativo ? "" : "inativo"}>
@@ -59,11 +59,14 @@ function Utilizadores() {
                   <td>{x.papel === "agente" && x.departamento_nome
                     ? <>{x.departamento_nome}<br /><span className="suave pequeno">{x.hora_inicio}–{x.hora_fim} · máx. {x.max_tickets_ativos}{x.disponivel ? "" : " · indisponível"}</span></>
                     : <span className="suave">–</span>}</td>
+                  <td>{x.dois_passos ? <span className="sn-badge sn-badge-success"><ShieldCheck size={12} aria-hidden="true" />Ativa</span>
+                    : x.papel === "agente" || x.papel === "admin" ? <span className="sn-badge sn-badge-warning">Por ativar</span>
+                    : <span className="suave">—</span>}</td>
                   <td>{x.ativo ? <span className="sn-badge sn-badge-success">Ativo</span> : <span className="sn-badge">Inativo</span>}</td>
                   <td><Botao pequeno onClick={() => setEdicao(x)} aria-label={`Editar ${x.nome}`}>Editar</Botao></td>
                 </tr>
               ))}
-              {!lista.itens.length && <tr><td colSpan={5} className="suave">Nenhum utilizador encontrado.</td></tr>}
+              {!lista.itens.length && <tr><td colSpan={6} className="suave">Nenhum utilizador encontrado.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -90,7 +93,23 @@ function FormUtilizador({ x, fechar }: { x: EdicaoUtilizador; fechar: () => void
   const [ativo, setAtivo] = useState(x.ativo !== false);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [reporAberto, setReporAberto] = useState(false);
   const agente = papel === "agente";
+
+  async function repor2fa() {
+    setErro(null);
+    setOcupado(true);
+    try {
+      await api(`/admin/utilizadores/${x.id}/2fa/desativar`, { metodo: "POST" });
+      cliente.invalidateQueries({ queryKey: ["admin-utilizadores"] });
+      avisar({ titulo: `Verificação em dois passos reposta para ${x.nome}.`, tom: "sucesso" });
+      fechar();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
 
   async function guardar(ev: FormEvent) {
     ev.preventDefault();
@@ -163,6 +182,22 @@ function FormUtilizador({ x, fechar }: { x: EdicaoUtilizador; fechar: () => void
       {!x.novo && (
         <label className="caixa"><input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} /> Conta ativa
           <span className="sn-help"> · Uma conta inativa não consegue entrar. Os pedidos em curso de um agente desativado voltam à fila.</span></label>
+      )}
+      {!x.novo && x.dois_passos && (
+        <div className="repor-2fa">
+          {!reporAberto ? (
+            <Botao type="button" pequeno variante="ghost" onClick={() => setReporAberto(true)}><ShieldCheck size={16} aria-hidden="true" />Repor verificação em dois passos</Botao>
+          ) : (
+            <div className="aviso-confirmar" role="group" aria-label="Confirmar reposição">
+              <p>Use isto só se {x.nome} perdeu o telemóvel. A pessoa sai de todos os dispositivos e
+                {x.papel === "agente" || x.papel === "admin" ? " volta a configurar a verificação no próximo login." : " passa a entrar só com a password."} Fica registado na auditoria.</p>
+              <div className="botoes">
+                <Botao type="button" pequeno variante="danger" ocupado={ocupado} onClick={repor2fa}>Confirmar reposição</Botao>
+                <Botao type="button" pequeno variante="ghost" onClick={() => setReporAberto(false)}>Cancelar</Botao>
+              </div>
+            </div>
+          )}
+        </div>
       )}
       <div className="botoes">
         <Botao variante="primary" type="submit" ocupado={ocupado} textoOcupado="A guardar…">{x.novo ? "Criar utilizador" : "Guardar"}</Botao>
