@@ -1,4 +1,5 @@
--- Testes de carga: cria 60 estudantes e 6 agentes de teste (password Carga2026!).
+-- Testes de carga: cria 60 estudantes e 50 agentes de teste (password Carga2026!).
+-- Depois, ative a verificação em dois passos dos agentes de teste: docker compose exec backend1 python carga_2fa.py
 -- Correr uma vez antes dos testes, como root, na primária:
 --   docker compose exec -T db1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$DB_NAME"' < carga/preparar.sql
 -- Tudo o que os testes criam é apagado por carga/limpar.sql.
@@ -70,9 +71,53 @@ INSERT IGNORE INTO utilizadores (nome, email, password_hash, papel) VALUES
 ('Agente de carga 3', 'carga-agente-3@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
 ('Agente de carga 4', 'carga-agente-4@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
 ('Agente de carga 5', 'carga-agente-5@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
-('Agente de carga 6', 'carga-agente-6@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente');
+('Agente de carga 6', 'carga-agente-6@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 7', 'carga-agente-7@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 8', 'carga-agente-8@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 9', 'carga-agente-9@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 10', 'carga-agente-10@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 11', 'carga-agente-11@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 12', 'carga-agente-12@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 13', 'carga-agente-13@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 14', 'carga-agente-14@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 15', 'carga-agente-15@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 16', 'carga-agente-16@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 17', 'carga-agente-17@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 18', 'carga-agente-18@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 19', 'carga-agente-19@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 20', 'carga-agente-20@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 21', 'carga-agente-21@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 22', 'carga-agente-22@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 23', 'carga-agente-23@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 24', 'carga-agente-24@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 25', 'carga-agente-25@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 26', 'carga-agente-26@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 27', 'carga-agente-27@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 28', 'carga-agente-28@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 29', 'carga-agente-29@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 30', 'carga-agente-30@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 31', 'carga-agente-31@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 32', 'carga-agente-32@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 33', 'carga-agente-33@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 34', 'carga-agente-34@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 35', 'carga-agente-35@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 36', 'carga-agente-36@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 37', 'carga-agente-37@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 38', 'carga-agente-38@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 39', 'carga-agente-39@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 40', 'carga-agente-40@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 41', 'carga-agente-41@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 42', 'carga-agente-42@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 43', 'carga-agente-43@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 44', 'carga-agente-44@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 45', 'carga-agente-45@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 46', 'carga-agente-46@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 47', 'carga-agente-47@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 48', 'carga-agente-48@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 49', 'carga-agente-49@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente'),
+('Agente de carga 50', 'carga-agente-50@sinapse.pt', 'scrypt$16384$8$1$20a438db40e50c285f23fc697d6e0a09$3ac99f8e26979935fd522a8ef5e941a421daa3735f1bc875f6214dafecc385e0', 'agente');
 
--- 2 agentes por categoria, disponíveis todo o dia, com capacidade alta para não esgotar
+-- Agentes repartidos pelas 3 categorias, disponíveis todo o dia, com capacidade alta para não esgotar
 INSERT IGNORE INTO agentes (utilizador_id, departamento_id, max_tickets_ativos, hora_inicio, hora_fim, disponivel)
 SELECT u.id, 1 + (CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(u.email, '@', 1), '-', -1) AS UNSIGNED) - 1) % 3, 50, '00:00:00', '23:59:59', TRUE
 FROM utilizadores u WHERE u.email LIKE 'carga-agente-%@sinapse.pt';
