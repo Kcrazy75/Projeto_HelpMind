@@ -38,16 +38,36 @@ def criar(conn, utilizador_id, ip, agente):
     return sid, token
 
 
+TOLERANCIA_S = 30
+
+
 def renovar(token):
-    """Troca o token de renovação por um novo. Devolve (sid, novo_token, utilizador_id) ou None."""
+    """Troca o token de renovação por um novo. Devolve (sid, novo_token, utilizador_id) ou None.
+
+    Dois separadores abertos podem renovar ao mesmo tempo com o mesmo token: o primeiro troca-o e o
+    segundo chegaria com um token já trocado. Durante 30 s, o token antigo devolve o mesmo token novo
+    (guardado no Redis), em vez de terminar a sessão desse separador."""
+    h = _hash(token)
+    recente = sinais.obter(f"renov:{h}")
+    if recente:
+        sid, novo, uid = recente.split("|")
+        if ativa(sid):
+            return sid, novo, int(uid)
     with db.transacao() as conn:
         s = executar(conn, f"SELECT id, utilizador_id FROM sessoes WHERE token_hash = :h AND {_VALIDA} FOR UPDATE",
-                     h=_hash(token)).first()
+                     h=h).first()
         if s is None:
             return None
         novo = secrets.token_urlsafe(32)
         executar(conn, "UPDATE sessoes SET token_hash = :h, ultimo_uso = NOW() WHERE id = :s", h=_hash(novo), s=s[0])
+    sinais.guardar(f"renov:{h}", f"{s[0]}|{novo}|{s[1]}", TOLERANCIA_S)
     return s[0], novo, s[1]
+
+
+def sid_do_token(token):
+    """Id da sessão a que pertence um token de renovação (para sair depois de o de acesso expirar)."""
+    r = db.ler_primaria("SELECT id FROM sessoes WHERE token_hash = :h", h=_hash(token))
+    return r[0]["id"] if r else None
 
 
 def terminar(conn, onde, **params):

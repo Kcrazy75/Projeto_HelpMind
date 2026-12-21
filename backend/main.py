@@ -657,6 +657,12 @@ def sair(request: Request):
         sid = ler_token(token).get("sid") if token else None
     except HTTPException:
         sid = None
+    renovacao = request.cookies.get(sessoes.COOKIE_SESSAO)
+    if not sid and renovacao:            # o token de acesso (15 min) já expirou: usa o de renovação
+        try:
+            sid = sessoes.sid_do_token(renovacao)
+        except HTTPException:
+            sid = None
     if sid:
         with db.transacao() as conn:
             sessoes.terminar(conn, "id = :s", s=sid)
@@ -1535,6 +1541,7 @@ def alterar_utilizador(uid: int, dados: AlteraUtilizador, request: Request,
         if dados.nova_password:
             executar(conn, "UPDATE utilizadores SET password_hash = :h WHERE id = :u",
                      h=hash_password(dados.nova_password), u=uid)
+            sessoes.terminar(conn, "utilizador_id = :u", u=uid)   # password nova: sai de todos os dispositivos
 
         tem_agente = executar(conn, "SELECT 1 FROM agentes WHERE utilizador_id = :u", u=uid).first()
         if papel == "agente":
