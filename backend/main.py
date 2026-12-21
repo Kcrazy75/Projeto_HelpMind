@@ -60,6 +60,20 @@ app = FastAPI(title="Sinapse API")
 
 
 _SEM_METRICAS = {"/eventos", "/vivo"}
+POR_PAGINA = 25
+
+
+def _pagina(linhas, limite):
+    """Lê-se sempre limite + 1 linhas: a sobra só serve para saber se há mais."""
+    return {"itens": linhas[:limite], "tem_mais": len(linhas) > limite}
+
+
+def _texto_booleano(termo):
+    """Termo de pesquisa para o índice de texto do MySQL (MATCH … AGAINST … IN BOOLEAN MODE):
+    cada palavra com 3 ou mais letras tem de aparecer, e conta também como início de palavra
+    («mood» encontra «Moodle»). Devolve None se não houver palavras que o índice possa usar."""
+    palavras = [p for p in re.findall(r"\w+", termo.lower()) if len(p) >= 3][:8]
+    return " ".join(f"+{p}*" for p in palavras) or None
 
 
 @app.middleware("http")
@@ -830,7 +844,9 @@ def listar_tickets(ambito: Optional[Literal["meus", "fila", "todos"]] = None,
                    estado: Optional[str] = None, departamento_id: Optional[int] = None,
                    urgencia: Optional[str] = None, agente: Optional[str] = None,
                    q: Optional[str] = None, ordem: Literal["recentes", "prioridade"] = "recentes",
+                   limite: int = Query(POR_PAGINA, ge=1, le=100), desde: int = Query(0, ge=0, le=100000),
                    u=Depends(utilizador_atual)):
+    """Uma página de pedidos: {itens, tem_mais}. «desde» é quantos já foram mostrados."""
     where, p = [], {}
 
     # Âmbito: o que cada papel pode ver
@@ -878,14 +894,19 @@ def listar_tickets(ambito: Optional[Literal["meus", "fila", "todos"]] = None,
             raise HTTPException(422, "Filtro de agente inválido.")
     if q and q.strip():
         termo = q.strip()[:100]
-        condicao = "t.assunto LIKE :q OR t.descricao LIKE :q"
+        texto = _texto_booleano(termo)
+        if texto:            # índice de texto: rápido mesmo com muitos pedidos
+            condicao = "MATCH(t.assunto, t.descricao) AGAINST(:ft IN BOOLEAN MODE)"
+            p["ft"] = texto
+        else:                # termo curto (ex.: «wi»): pesquisa simples só no assunto
+            condicao = "t.assunto LIKE :q"
+        p["q"] = f"%{termo}%"
         if e_equipa(u):
             condicao += " OR u.nome LIKE :q"
         if termo.lstrip("#").isdigit():
             condicao += " OR t.id = :qid"
             p["qid"] = int(termo.lstrip("#"))
         where.append(f"({condicao})")
-        p["q"] = f"%{termo}%"
 
     if ordem == "prioridade":
         ordenar = ("FIELD(t.urgencia, 'alta', 'media', 'baixa') = 0, "
@@ -893,7 +914,21 @@ def listar_tickets(ambito: Optional[Literal["meus", "fila", "todos"]] = None,
     else:
         ordenar = "t.atualizado_em DESC, t.id DESC"
     sql = SQL_TICKET + (" WHERE " + " AND ".join(where) if where else "")
-    return db.ler(sql + f" ORDER BY {ordenar} LIMIT 300", **p)
+    return _pagina(db.ler(sql + f" ORDER BY {ordenar} LIMIT {limite + 1} OFFSET {desde}", **p), limite)
+
+
+@app.get("/tickets/contagem")
+def contar_tickets(u=Depends(utilizador_atual)):
+    """Quantos pedidos há em cada estado, no âmbito de quem pergunta (para os filtros)."""
+    where, p = [], {}
+    if u["papel"] in REQUERENTES:
+        where.append("t.utilizador_id = :uid")
+        p["uid"] = u["id"]
+    elif u["papel"] == "agente":
+        p["eu"], p["meu_dep"] = u["id"], _dep_agente(u["id"])
+        where.append("(t.agente_id = :eu OR t.departamento_id = :meu_dep OR t.departamento_id IS NULL)")
+    sql = "SELECT t.estado, COUNT(*) AS n FROM tickets t" + (" WHERE " + " AND ".join(where) if where else "")
+    return {r["estado"]: int(r["n"]) for r in db.ler(sql + " GROUP BY t.estado", **p)}
 
 
 @app.get("/tickets/{tid}")
@@ -1225,6 +1260,7 @@ def _formatar_utilizador(x):
 
 @app.get("/admin/utilizadores")
 def listar_utilizadores(q: str = "", papel: Optional[str] = None,
+                        limite: int = Query(POR_PAGINA, ge=1, le=100), desde: int = Query(0, ge=0),
                         u=Depends(exigir_papel("admin"))):
     where, p = [], {}
     if q.strip():
@@ -1236,7 +1272,8 @@ def listar_utilizadores(q: str = "", papel: Optional[str] = None,
         where.append("u.papel = :p")
         p["p"] = papel
     sql = SQL_UTILIZADORES + (" WHERE " + " AND ".join(where) if where else "")
-    return [_formatar_utilizador(x) for x in db.ler(sql + " ORDER BY u.ativo DESC, u.nome LIMIT 500", **p)]
+    linhas = db.ler(sql + f" ORDER BY u.ativo DESC, u.nome LIMIT {limite + 1} OFFSET {desde}", **p)
+    return _pagina([_formatar_utilizador(x) for x in linhas], limite)
 
 
 @app.post("/admin/utilizadores", status_code=201)
@@ -1296,9 +1333,16 @@ def alterar_utilizador(uid: int, dados: AlteraUtilizador, request: Request,
 def listar_artigos(q: str = "", departamento_id: Optional[int] = None,
                    u=Depends(utilizador_atual)):
     where, p = [], {}
+    ordem = "d.nome, a.titulo"
     if q.strip():
-        where.append("(a.titulo LIKE :q OR a.conteudo LIKE :q OR a.palavras_chave LIKE :q)")
-        p["q"] = f"%{q.strip()[:100]}%"
+        texto = _texto_booleano(q.strip()[:100])
+        if texto:
+            where.append("MATCH(a.titulo, a.conteudo, a.palavras_chave) AGAINST(:ft IN BOOLEAN MODE)")
+            p["ft"] = texto
+            ordem = "MATCH(a.titulo, a.conteudo, a.palavras_chave) AGAINST(:ft IN BOOLEAN MODE) DESC, a.titulo"
+        else:
+            where.append("(a.titulo LIKE :q OR a.palavras_chave LIKE :q)")
+            p["q"] = f"%{q.strip()[:100]}%"
     if departamento_id:
         where.append("a.departamento_id = :d")
         p["d"] = departamento_id
@@ -1310,7 +1354,7 @@ def listar_artigos(q: str = "", departamento_id: Optional[int] = None,
            "FROM artigos a JOIN departamentos d ON d.id = a.departamento_id")
     if where:
         sql += " WHERE " + " AND ".join(where)
-        return db.ler(sql + " ORDER BY d.nome, a.titulo", **p)
+        return db.ler(sql + f" ORDER BY {ordem}", **p)
     # A lista completa (com a contagem de usos, que é cara) fica 2 minutos em cache
     return sinais.em_cache("artigos:todos", 120, lambda: db.ler(sql + " ORDER BY d.nome, a.titulo"))
 
@@ -1341,13 +1385,14 @@ def sugerir_artigos(q: str = "", u=Depends(utilizador_atual)):
                  "resumo": str(a.get("resumo", ""))[:200],
                  "semelhanca": max(0.0, min(1.0, float(a.get("similaridade", 0)))), "fonte": "ia"}
                 for a in r[:5] if isinstance(a, dict) and str(a.get("id", "")).isdigit()]
-    palavras = re.findall(r"\w{4,}", texto.lower())[:4]
+    palavras = re.findall(r"\w{4,}", texto.lower())[:6]
     if not palavras:
         return []
-    cond = " OR ".join(f"a.titulo LIKE :p{i} OR a.palavras_chave LIKE :p{i}" for i in range(len(palavras)))
-    linhas = db.ler(f"SELECT a.id, a.titulo, LEFT(a.conteudo, 160) AS resumo FROM artigos a "
-                    f"WHERE {cond} ORDER BY a.titulo LIMIT 3",
-                    **{f"p{i}": f"%{w}%" for i, w in enumerate(palavras)})
+    # Sem a IA: índice de texto, qualquer das palavras, os mais relevantes primeiro
+    linhas = db.ler("SELECT a.id, a.titulo, LEFT(a.conteudo, 160) AS resumo FROM artigos a "
+                    "WHERE MATCH(a.titulo, a.conteudo, a.palavras_chave) AGAINST(:t IN NATURAL LANGUAGE MODE) "
+                    "ORDER BY MATCH(a.titulo, a.conteudo, a.palavras_chave) AGAINST(:t IN NATURAL LANGUAGE MODE) DESC "
+                    "LIMIT 3", t=" ".join(palavras))
     return [{**a, "semelhanca": None, "fonte": "pesquisa"} for a in linhas]
 
 
@@ -1712,10 +1757,11 @@ def _filtro_auditoria(q, acao):
 
 
 @app.get("/auditoria")
-def ver_auditoria(q: str = "", acao: str = "", limite: int = Query(200, ge=1, le=1000),
-                  u=Depends(exigir_papel("admin"))):
+def ver_auditoria(q: str = "", acao: str = "", limite: int = Query(POR_PAGINA, ge=1, le=100),
+                  desde: int = Query(0, ge=0), u=Depends(exigir_papel("admin"))):
     where, p = _filtro_auditoria(q, acao)
-    return db.ler(SQL_AUDITORIA + where + f" ORDER BY a.id DESC LIMIT {limite}", **p)
+    return _pagina(db.ler(SQL_AUDITORIA + where + f" ORDER BY a.id DESC LIMIT {limite + 1} OFFSET {desde}", **p),
+                   limite)
 
 
 @app.get("/auditoria/acoes")
