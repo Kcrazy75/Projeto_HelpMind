@@ -5,6 +5,7 @@ import { api, query } from "../api/cliente";
 import type { Categoria, Papel, UtilizadorAdmin } from "../api/tipos";
 import { PAPEIS } from "../util";
 import { useAvisar } from "../componentes/Avisos";
+import { useEu } from "../sessao";
 import { Botao, Cabecalho, Carregar, Erro } from "../componentes/ui";
 import { CarregarMais, POR_PAGINA, usePaginas } from "../componentes/paginas";
 
@@ -21,6 +22,7 @@ export function Administracao() {
 type EdicaoUtilizador = Partial<UtilizadorAdmin> & { novo?: boolean };
 
 function Utilizadores() {
+  const eu = useEu();
   const [q, setQ] = useState("");
   const [papel, setPapel] = useState("");
   const [edicao, setEdicao] = useState<EdicaoUtilizador | null>(null);
@@ -60,7 +62,7 @@ function Utilizadores() {
                     ? <>{x.departamento_nome}<br /><span className="suave pequeno">{x.hora_inicio}–{x.hora_fim} · máx. {x.max_tickets_ativos}{x.disponivel ? "" : " · indisponível"}</span></>
                     : <span className="suave">–</span>}</td>
                   <td>{x.dois_passos ? <span className="sn-badge sn-badge-success"><ShieldCheck size={12} aria-hidden="true" />Ativa</span>
-                    : x.papel === "agente" || x.papel === "admin" ? <span className="sn-badge sn-badge-warning">Por ativar</span>
+                    : x.papel === "agente" || x.papel === "admin" ? <span className={`sn-badge${eu.obrigatorio_2fa ? " sn-badge-warning" : ""}`}>Por ativar</span>
                     : <span className="suave">—</span>}</td>
                   <td>{x.ativo ? <span className="sn-badge sn-badge-success">Ativo</span> : <span className="sn-badge">Inativo</span>}</td>
                   <td><Botao pequeno onClick={() => setEdicao(x)} aria-label={`Editar ${x.nome}`}>Editar</Botao></td>
@@ -78,6 +80,7 @@ function Utilizadores() {
 }
 
 function FormUtilizador({ x, fechar }: { x: EdicaoUtilizador; fechar: () => void }) {
+  const eu = useEu();
   const cliente = useQueryClient();
   const avisar = useAvisar();
   const cats = useQuery({ queryKey: ["categorias"], queryFn: () => api<Categoria[]>("/departamentos") });
@@ -190,7 +193,7 @@ function FormUtilizador({ x, fechar }: { x: EdicaoUtilizador; fechar: () => void
           ) : (
             <div className="aviso-confirmar" role="group" aria-label="Confirmar reposição">
               <p>Use isto só se {x.nome} perdeu o telemóvel. A pessoa sai de todos os dispositivos e
-                {x.papel === "agente" || x.papel === "admin" ? " volta a configurar a verificação no próximo login." : " passa a entrar só com a password."} Fica registado na auditoria.</p>
+                {(x.papel === "agente" || x.papel === "admin") && eu.obrigatorio_2fa ? " volta a configurar a verificação no próximo login." : " passa a entrar só com a password."} Fica registado na auditoria.</p>
               <div className="botoes">
                 <Botao type="button" pequeno variante="danger" ocupado={ocupado} onClick={repor2fa}>Confirmar reposição</Botao>
                 <Botao type="button" pequeno variante="ghost" onClick={() => setReporAberto(false)}>Cancelar</Botao>

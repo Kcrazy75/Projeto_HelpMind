@@ -63,3 +63,13 @@ def test_hsts_so_em_producao(cliente, monkeypatch):
     assert "strict-transport-security" not in cliente.get("/vivo").headers
     monkeypatch.setattr(main, "PRODUCAO", True)
     assert cliente.get("/vivo").headers["strict-transport-security"].startswith("max-age=")
+
+
+@pytest.mark.parametrize("obrigatorio, falta, sugerir", [(False, False, True), (True, True, False)])
+def test_2fa_obrigatoria_ou_sugerida_conforme_o_env(monkeypatch, obrigatorio, falta, sugerir):
+    monkeypatch.setattr(main, "DOIS_PASSOS_OBRIGATORIO", obrigatorio)
+    monkeypatch.setattr(main, "_dep_agente", lambda uid: 1)
+    monkeypatch.setattr(main.db, "ler_primaria", lambda sql, **p: [{"id": 3, "nome": "Rita", "email": "r@s.pt",
+                                                                     "papel": "agente", "ativo": True, "totp_ativo": False}])
+    info = main._info_utilizador(3)
+    assert (info["falta_2fa"], info["sugerir_2fa"], info["obrigatorio_2fa"]) == (falta, sugerir, obrigatorio)

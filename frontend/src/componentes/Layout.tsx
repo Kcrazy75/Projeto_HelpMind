@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, BookOpen, ChartColumn, FileClock, Inbox, LogOut, Menu, MessageSquareText, Plus, Search, ShieldCheck, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, X, ChartColumn, FileClock, Inbox, LogOut, Menu, MessageSquareText, Plus, Search, ShieldCheck, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { api } from "../api/cliente";
 import { ligarTempoReal } from "../api/tempoReal";
 import { useEu, useSessao } from "../sessao";
@@ -10,6 +10,32 @@ import { useAvisar } from "./Avisos";
 import { Paleta } from "./Paleta";
 import { Sino } from "./Sino";
 import { Avatar } from "./ui";
+
+const CHAVE_AGORA_NAO = "sn_2fa_agora_nao";
+
+/** Faixa que sugere a verificação em dois passos à equipa (enquanto não é obrigatória).
+    «Agora não» esconde-a até ao próximo login. */
+function SugestaoDoisPassos() {
+  const eu = useEu();
+  const local = useLocation();
+  const [fechada, setFechada] = useState(() => {
+    try { return sessionStorage.getItem(CHAVE_AGORA_NAO) === String(eu.id); } catch { return false; }
+  });
+  if (!eu.sugerir_2fa || fechada || local.pathname === "/conta") return null;
+  function agoraNao() {
+    try { sessionStorage.setItem(CHAVE_AGORA_NAO, String(eu.id)); } catch { /* ignora */ }
+    setFechada(true);
+  }
+  return (
+    <div className="faixa-2fa" role="region" aria-label="Sugestão de segurança">
+      <ShieldCheck size={18} aria-hidden="true" />
+      <p><strong>Proteja a sua conta:</strong> ative a verificação em dois passos. Quem descobrir a sua password não consegue entrar sem o código do seu telemóvel.</p>
+      <Link to="/conta" className="sn-btn sn-btn-primary sn-btn-sm">Ativar</Link>
+      <button type="button" className="sn-btn sn-btn-ghost sn-btn-sm" onClick={agoraNao}>Agora não</button>
+      <button type="button" className="botao-icone" onClick={agoraNao} aria-label="Fechar sugestão"><X size={16} aria-hidden="true" /></button>
+    </div>
+  );
+}
 
 /** Estado da ligação de tempo real (mostrado na secção Sistema). */
 export const estadoTempoReal = { ligado: false };
@@ -142,6 +168,7 @@ function LayoutEquipa({ children, paleta }: { children: ReactNode; paleta: Retur
       </aside>
       <div className="equipa-principal">
         <div className="equipa-barra"><Sino /></div>
+        <SugestaoDoisPassos />
         <main id="conteudo" tabIndex={-1} className="conteudo-equipa">{children}</main>
       </div>
     </div>

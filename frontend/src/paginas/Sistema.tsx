@@ -8,6 +8,7 @@ import { estadoTempoReal } from "../componentes/Layout";
 import { useAvisar } from "../componentes/Avisos";
 import { Botao, Cabecalho, Carregar, Erro } from "../componentes/ui";
 import { CampoCodigo } from "../componentes/DoisPassos";
+import { useEu } from "../sessao";
 
 type EstadoContainer = "running" | "paused" | "exited" | "restarting" | "created" | "dead" | "inexistente";
 interface Container { servico: string; nome?: string; estado: EstadoContainer; saude?: string | null; desde?: string }
@@ -66,6 +67,9 @@ function resumo(serie: PontoMetrica[] | undefined, minutos = 5) {
 const hora = (segundos: number) => new Date(segundos * 1000).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
 
 export function Sistema() {
+  const eu = useEu();
+  const comCodigo = !!eu.dois_passos;     // sem verificação em dois passos ativa, confirma com a password
+  const [password, setPassword] = useState("");
   const avisar = useAvisar();
   const cliente = useQueryClient();
   const [historico, setHistorico] = useState<string[]>([]);
@@ -118,6 +122,7 @@ export function Sistema() {
     if (baixa && parEmBaixo) avisos.push(acao === "reiniciar" ? `Durante alguns segundos, ${p.semPar}.` : `Atenção: ${p.semPar}.`);
     if (baixa && aServir.has(servico) && !parEmBaixo) avisos.push("É a instância que está a servir este ecrã; o tráfego passa para a outra.");
     setCodigo("");
+    setPassword("");
     setErroAcao(null);
     setPendente({ servico, acao, avisos });
   }
@@ -130,7 +135,7 @@ export function Sistema() {
     setErroAcao(null);
     setAConfirmar(true);
     try {
-      await api(`/sistema/containers/${servico}/${acao}`, { metodo: "POST", corpo: { codigo } });
+      await api(`/sistema/containers/${servico}/${acao}`, { metodo: "POST", corpo: comCodigo ? { codigo } : { password } });
       setPendente(null);
       setOcupado(servico);
       avisar({ titulo: `${VERBOS[acao]}: ${p.nome}`, texto: "O estado atualiza-se em poucos segundos.", tom: "sucesso" });
@@ -139,6 +144,7 @@ export function Sistema() {
     } catch (x) {
       setErroAcao(x);
       setCodigo("");
+      setPassword("");
     } finally {
       setAConfirmar(false);
     }
@@ -212,10 +218,18 @@ export function Sistema() {
             <h2 id="t-acao" className="h2">{VERBOS[pendente.acao]} {PECAS[pendente.servico].nome}?</h2>
             <p className="suave"><span className="mono">{pendente.servico}</span> · fica registado na auditoria.</p>
             {pendente.avisos.map((a) => <p key={a} className="alerta">{a}</p>)}
-            <CampoCodigo id="codigo-acao" valor={codigo} mudar={setCodigo} rotulo="Código da verificação em dois passos" />
+            {comCodigo ? (
+              <CampoCodigo id="codigo-acao" valor={codigo} mudar={setCodigo} rotulo="Código da verificação em dois passos" />
+            ) : (
+              <div className="sn-field">
+                <label htmlFor="password-acao">Confirme com a sua password</label>
+                <input id="password-acao" type="password" className="sn-input" value={password}
+                       onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+              </div>
+            )}
             <Erro erro={erroAcao} />
             <div className="botoes">
-              <Botao type="submit" variante={pendente.acao === "desligar" ? "danger" : "primary"} ocupado={aConfirmar} disabled={codigo.length !== 6}>
+              <Botao type="submit" variante={pendente.acao === "desligar" ? "danger" : "primary"} ocupado={aConfirmar} disabled={comCodigo ? codigo.length !== 6 : !password}>
                 {VERBOS[pendente.acao]}
               </Botao>
               <Botao type="button" variante="ghost" onClick={() => setPendente(null)}>Cancelar</Botao>
@@ -337,7 +351,7 @@ export function Sistema() {
           </details>
           <p className="suave pequeno">{producao
             ? "Ambiente de produção: só é possível reiniciar serviços (nunca desligar a base de dados). "
-            : ""}Cada ação pede o código da verificação em dois passos e fica registada na auditoria. O controlador (o serviço que fala com o Docker) não aparece aqui e não pode ser desligado pela interface.</p>
+            : ""}Cada ação pede o código da verificação em dois passos (ou a password, sem ela ativa) e fica registada na auditoria. O controlador (o serviço que fala com o Docker) não aparece aqui e não pode ser desligado pela interface.</p>
         </>
       )}
     </div>
